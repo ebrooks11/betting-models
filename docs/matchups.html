@@ -76,15 +76,16 @@ button { cursor: pointer; }
 .nav-link:hover, .theme-toggle:hover { color: var(--text); border-color: var(--border-hi); }
 
 /* ── Week picker ────────────────────────────────────────────── */
-.week-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
-.week-chip {
+.week-select-wrap { margin-bottom: 18px; }
+.week-select {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--r-lg); color: var(--text-muted); cursor: pointer;
-  font-family: var(--font-cond); font-size: .85rem; font-weight: 700;
+  border-radius: var(--r-lg); color: var(--accent); cursor: pointer;
+  font-family: var(--font-cond); font-size: .95rem; font-weight: 700;
   letter-spacing: .04em; text-transform: uppercase; padding: 8px 20px;
 }
-.week-chip:hover { color: var(--text); border-color: var(--border-hi); }
-.week-chip.selected { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+.week-select:hover { border-color: var(--border-hi); }
+.week-select:focus { outline: none; border-color: var(--accent); }
+.week-select option { color: var(--text); background: var(--surface); font-weight: 600; text-transform: none; }
 
 /* ── Game cards ─────────────────────────────────────────────── */
 .games-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
@@ -306,7 +307,9 @@ button { cursor: pointer; }
     </div>
   </header>
 
-  <div class="week-chips" id="week-chips"></div>
+  <div class="week-select-wrap">
+    <select class="week-select" id="week-select"></select>
+  </div>
 
   <div id="main-content">
     <div class="state-msg" id="loading-msg">Loading matchups…</div>
@@ -321,7 +324,7 @@ let selectedWeek = null;
 // that team's injury list this week. Keyed by team abbreviation rather
 // than per-game-card index since a team appears in at most one game per
 // week, so this is unambiguous within a single week's view. Reset
-// whenever the selected week changes (see buildWeekChips), but NOT when
+// whenever the selected week changes (see buildWeekSelect), but NOT when
 // a filter pill itself is toggled (see togglePositionFilter).
 let positionFilters = {};
 
@@ -340,23 +343,23 @@ async function init() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     DATA = await res.json();
     selectedWeek = DATA.current_week;
-    buildWeekChips();
+    buildWeekSelect();
     render();
   } catch (e) {
     document.getElementById('main-content').innerHTML = `<div class="state-msg">Error loading data: ${e.message}</div>`;
   }
 }
 
-function buildWeekChips() {
-  const container = document.getElementById('week-chips');
-  container.innerHTML = '';
-  DATA.weeks.forEach(w => {
-    const chip = document.createElement('button');
-    chip.className = 'week-chip' + (w === selectedWeek ? ' selected' : '');
-    chip.textContent = `Week ${w}`;
-    chip.onclick = () => { selectedWeek = w; positionFilters = {}; buildWeekChips(); render(); };
-    container.appendChild(chip);
-  });
+function buildWeekSelect() {
+  const select = document.getElementById('week-select');
+  select.innerHTML = DATA.weeks.map(w =>
+    `<option value="${w}"${w === selectedWeek ? ' selected' : ''}>Week ${w}</option>`
+  ).join('');
+  select.onchange = () => {
+    selectedWeek = Number(select.value);
+    positionFilters = {};
+    render();
+  };
 }
 
 // Out/Doubtful get the "bad" color; everything else shown (Inactive
