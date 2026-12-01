@@ -2,28 +2,38 @@ name: Odds snapshot
 
 on:
   schedule:
-    # Hourly, at :07 past the hour — every day, not just game days. The
-    # project owner's actual ask was "noon daily, plus ~2 hours before
-    # every game, and ~1 hour before every game," explicitly without
-    # wanting this workflow to know actual kickoff times ("we don't need
-    # to check game schedules... just make it frequent enough that it's
-    # close enough... err on the side of updating too often"). Running
-    # hourly trivially satisfies all of that at once: NFL kickoffs land
-    # on a handful of recurring times (early international ~9:30am ET,
-    # Sunday 1:00/4:05/4:25pm, and 8:15-8:20pm Thu/Sun/Mon/Sat), and an
-    # hourly cadence guarantees a run within an hour of any of them —
-    # i.e. always within the "~1-2 hours before kickoff" window the
-    # project owner wanted — without this file needing any awareness of
-    # schedules.parquet or which days actually have games. The extra
-    # snapshots on off-days/off-hours are intentional overshoot, not
-    # waste to optimize away — "err on the side of updating too often"
-    # was explicit. Quota impact: ~3 credits/call (h2h+spreads+totals,
-    # 1 region) x 24 calls/day is a real ~24x increase over the previous
-    # once-daily schedule — see fetch_odds_snapshot.py's own "Quota
-    # management" docstring section if this needs tuning down later
-    # (e.g. restricting markets, or narrowing the cron's hour range to
-    # exclude the dead of night) once real usage against the plan's
-    # quota is known.
+    # Hourly, at :07 past the hour, but only 8am-11pm ET — not the
+    # overnight hours, to cut down on API credits with essentially no
+    # real coverage loss (NFL games don't kick off between midnight and
+    # 8am ET). The project owner's actual ask was "noon daily, plus ~2
+    # hours before every game, and ~1 hour before every game," explicitly
+    # without wanting this workflow to know actual kickoff times ("we
+    # don't need to check game schedules... just make it frequent enough
+    # that it's close enough... err on the side of updating too often").
+    # Hourly during waking hours trivially satisfies all of that: NFL
+    # kickoffs cluster on a handful of recurring times (early
+    # international ~9:30am ET, Sunday 1:00/4:05/4:25pm, and 8:15-8:20pm
+    # Thu/Sun/Mon/Sat), all comfortably inside 8am-11pm ET, and an hourly
+    # run during that window is always within an hour of any of them —
+    # i.e. always inside the "~1-2 hours before kickoff" window asked
+    # for — without this file needing any awareness of schedules.parquet
+    # or which days actually have games.
+    #
+    # GitHub Actions cron is always UTC and doesn't shift for daylight
+    # saving, so the ET hour range below needs a manual flip twice a
+    # year (same caveat the original once-a-day version of this schedule
+    # had, before it became hourly-around-the-clock and briefly didn't
+    # need this):
+    #   8am-11pm EDT = 12-23,0-3 UTC — now through ~Nov 1, 2026
+    #   8am-11pm EST = 13-23,0-4 UTC — ~Nov 1, 2026 onward (current)
+    # Not doing the "list both UTC equivalents permanently" trick this
+    # repo's other workflows use for their DST problem (see
+    # injury_reports_sync.yml) — that pattern accepts one extra harmless
+    # run a day from the "wrong" entry, which is fine for a once-daily
+    # job but would mean a near-total DOUBLE-UP of this already-hourly
+    # window's calls for the ~12 overlapping hours each day during
+    # whichever months both entries are active, defeating the point of
+    # narrowing this down to save API credits in the first place.
     #
     # Deliberately NOT :00 — GitHub's own docs warn that the schedule
     # event is delayed most at "the start of every hour," since every
@@ -32,13 +42,8 @@ on:
     # landed 4-5 hours late (17:48 and 16:54 UTC instead of 13:00), and a
     # third tick was dropped entirely — GitHub does not retroactively
     # run a missed schedule tick. Picking an off-the-hour minute is
-    # GitHub's own recommended mitigation. Running hourly rather than
-    # daily also sidesteps the DST-flip problem every other workflow in
-    # this repo has to handle (both EDT/EST cron entries, or a manual
-    # twice-a-year edit) — "every hour, every day" means whichever
-    # offset UTC happens to be from ET that day, a run still lands
-    # within the hour either way.
-    - cron: "7 * * * *"
+    # GitHub's own recommended mitigation.
+    - cron: "7 13-23,0-4 * * *"
   workflow_dispatch: {}  # lets you trigger a run manually from the Actions tab
 
 jobs:
