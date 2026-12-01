@@ -12,7 +12,7 @@ This accumulates, it doesn't overwrite
 data/game_lines.parquet is a tracked exception to this pipeline's usual
 "data/ is gitignored, always regenerable" rule (see .gitignore) —
 specifically so line-movement history (the whole point of
-fetch_odds_snapshot.py accumulating daily snapshots in the Sheet in the
+fetch_odds_snapshot.py accumulating hourly snapshots in the Sheet in the
 first place) actually lives in this repo's own data layer, not only in
 an external Google Sheet nothing else here can see. Every run appends
 whatever (event_id, bookmaker, market, outcome, snapshot_datetime_utc)

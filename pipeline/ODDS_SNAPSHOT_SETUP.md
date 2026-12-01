@@ -81,12 +81,13 @@ if you need to change one later you're replacing it, not editing it.
 
 ## 6. Verify the workflow
 
-The schedule (`.github/workflows/odds_snapshot.yml`) runs daily at 13:00
-UTC, but you don't have to wait for that to confirm it works: in this
-repo's **Actions** tab, select "Daily odds snapshot" → **Run workflow**
-to trigger it by hand (this is what `workflow_dispatch` in the workflow
-file enables). Check the run's logs for the API-credits-remaining lines
-the script prints, and check the Sheet for new rows.
+The schedule (`.github/workflows/odds_snapshot.yml`) runs hourly (see
+that file's own cron comment for why hourly rather than daily), but you
+don't have to wait for that to confirm it works: in this repo's
+**Actions** tab, select "Odds snapshot" → **Run workflow** to trigger it
+by hand (this is what `workflow_dispatch` in the workflow file enables).
+Check the run's logs for the API-credits-remaining lines the script
+prints, and check the Sheet for new rows.
 
 ## Known caveats
 
@@ -94,7 +95,7 @@ the script prints, and check the Sheet for new rows.
   triggers and can delay them under load — don't rely on this for
   anything that needs to run at a precise minute.
 - **GitHub disables a scheduled workflow after 60 days with no repo
-  activity** (any push/commit resets the clock). If the daily runs
+  activity** (any push/commit resets the clock). If the hourly runs
   silently stop, this is the first thing to check.
 - **Player-prop odds availability is inherently sparse for games far
   out** — sportsbooks don't post props until close to kickoff, so early

@@ -1,9 +1,10 @@
-"""Fetch a same-day snapshot of NFL game odds from The Odds API and append
-it to a Google Sheet. Designed to run daily via GitHub Actions
-(.github/workflows/odds_snapshot.yml) — each run appends new rows rather
-than overwriting, so the Sheet accumulates a time series per (event,
+"""Fetch a snapshot of NFL game odds from The Odds API and append it to a
+Google Sheet. Runs HOURLY via GitHub Actions
+(.github/workflows/odds_snapshot.yml, see that file's own comment for
+why hourly specifically) — each run appends new rows rather than
+overwriting, so the Sheet accumulates a time series per (event,
 bookmaker, market, outcome): the lookahead line the week before, the
-Tuesday-morning line, and every day's movement into kickoff.
+Tuesday-morning line, and every hour's movement into kickoff.
 
 Player props are currently disabled (FETCH_PLAYER_PROPS = False below) —
 see that constant's comment for why. All the props-fetching code is still
@@ -48,10 +49,19 @@ has actually posted that market yet — a props request for a game three
 weeks out still costs credits even though nothing will come back (books
 don't post player props that early). PROP_LOOKAHEAD_DAYS restricts prop
 fetches to games starting soon, and PROP_MARKETS below is a curated
-subset, not every market the API offers — both are here to keep a daily
-cron job from burning through a monthly credit quota. Tune both to your
-plan's limits (check your remaining quota via the x-requests-remaining
-response header, logged below on every run).
+subset, not every market the API offers — both are here to keep this
+from burning through a monthly credit quota, which matters more now than
+when this ran once a day: GAME_MARKETS alone (h2h,spreads,totals, 1
+region) is already ~3 credits x 24 calls/day = ~72/day running hourly
+(see odds_snapshot.yml's own cron comment for why hourly — the project
+owner explicitly chose more-frequent-than-needed over tracking actual
+kickoff times). Props are currently off entirely (see
+FETCH_PLAYER_PROPS below), which keeps the hourly cost to just that ~72/
+day game-odds number; turning props back on at this cadence would need
+re-checking the math against your plan's limits first. Tune
+PROP_LOOKAHEAD_DAYS/PROP_MARKETS to your plan's limits (check your
+remaining quota via the x-requests-remaining response header, logged
+below on every run) if usage needs to come down.
 
 Sheet schema (tidy/long format, not wide)
 --------------------------------------------
