@@ -176,6 +176,46 @@ button { cursor: pointer; }
 .compare-record { font-weight: 600; color: var(--text-dim); text-transform: none; letter-spacing: 0; margin-left: 4px; }
 .healthy-note { font-size: .62rem; font-weight: 600; color: var(--text-dim); }
 
+/* Mobile: the compare/staff tables are too wide to read as a horizontal
+   grid on a phone (COMPARE_METRICS alone is 10 columns) — collapse each
+   row from a left-to-right table into a top-to-bottom list instead.
+   Standard "responsive table" technique: every table/row/cell becomes a
+   block, and each non-team-name cell prints its own column header
+   (via data-label, set in renderCompareRow/renderStaffRow) immediately
+   before its value, since the <thead> itself is hidden at this width. */
+@media (max-width: 700px) {
+  .compare-table thead { display: none; }
+  .compare-table, .compare-table tbody, .compare-table tr, .compare-table td {
+    display: block; width: 100%;
+  }
+  .compare-table tr {
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+  }
+  .compare-table tr:last-child { border-bottom: none; }
+  .compare-table td {
+    display: flex; justify-content: space-between; align-items: baseline;
+    text-align: right; padding: 2px 0; border-radius: 0;
+  }
+  .compare-table td.compare-team-cell {
+    padding: 0 0 4px; font-size: .9rem;
+  }
+  .compare-table td:not(.compare-team-cell)::before {
+    content: attr(data-label); text-align: left;
+    font-family: var(--font-mono); font-size: .62rem; font-weight: 600;
+    letter-spacing: .04em; text-transform: uppercase; color: var(--text-dim);
+  }
+  .compare-table td.compare-better { background: none; padding-left: 0; }
+
+  /* Schedule/injuries side-by-side panes stack instead (see
+     renderTeamCol/.team-sub-grid) — a left border made sense as a
+     column divider, not between two stacked blocks, so it's replaced
+     with a top border + spacing instead. */
+  .team-sub-grid { grid-template-columns: 1fr; gap: 14px 0; }
+  .team-sub-pane + .team-sub-pane {
+    border-left: none; border-top: 1px solid var(--border); padding-top: 10px;
+  }
+}
+
 .staff-table th, .staff-table td { text-align: left; }
 .staff-table td { font-weight: 600; }
 
@@ -582,7 +622,10 @@ function renderCompareRow(team, summary, otherSummary) {
     const val = summary[m.key];
     const otherVal = otherSummary[m.key];
     const better = val != null && otherVal != null && val > otherVal;
-    return `<td class="${better ? 'compare-better' : ''}">${m.fmt(val, summary)}</td>`;
+    // data-label: read by the mobile layout (see .compare-table's
+    // max-width media query) to print each stat's name next to its
+    // value once the table collapses from columns into a stacked list.
+    return `<td class="${better ? 'compare-better' : ''}" data-label="${m.label}">${m.fmt(val, summary)}</td>`;
   }).join('');
   return `<tr><td class="compare-team-cell">${team} <span class="compare-record">${recordLabel(summary)}</span></td>${cells}</tr>`;
 }
@@ -623,7 +666,7 @@ function renderStaffRow(team, summary) {
   const cells = STAFF_FIELDS.map(f => {
     const name = summary[f.key];
     const asOf = f.asOfKey ? summary[f.asOfKey] : (name != null ? season : null);
-    return `<td>${name || '—'}${staleTag(season, asOf)}</td>`;
+    return `<td data-label="${f.label}">${name || '—'}${staleTag(season, asOf)}</td>`;
   }).join('');
   return `<tr><td class="compare-team-cell">${team}</td>${cells}</tr>`;
 }
