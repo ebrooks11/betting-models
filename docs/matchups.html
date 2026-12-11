@@ -188,6 +188,7 @@ button { cursor: pointer; }
   padding: 2px 7px; border-radius: 20px;
   background: var(--good-dim); color: var(--good);
 }
+.sit-flag.sit-bad { background: var(--bad-dim); color: var(--bad); }
 .healthy-note { font-size: .62rem; font-weight: 600; color: var(--text-dim); }
 
 @media (max-width: 600px) {
@@ -609,25 +610,24 @@ function recordLabel(summary) {
 }
 
 function situationFlags(summary, isHome, lines) {
+  // Each flag: { label, bad }
   const flags = [];
-  // Extended rest: bye (null rest_days or ≥14) or 10+ days
   const rest = summary.rest_days;
-  if (rest == null || rest >= 14) flags.push('Bye week');
-  else if (rest >= 10) flags.push(`${rest}d rest`);
-  // Coming off a big loss (13+ point margin)
+  if (rest == null || rest >= 14) flags.push({ label: 'Bye week' });
+  else if (rest >= 10) flags.push({ label: `${rest}d rest` });
   const last = (summary.recent_games || [])[0];
-  if (last && last.result === 'L') {
-    const margin = last.opp_score - last.team_score;
-    if (margin >= 13) flags.push(`L by ${margin}`);
+  if (last) {
+    const margin = last.team_score - last.opp_score;
+    if (last.result === 'L' && margin <= -13) flags.push({ label: `Big loss (${Math.abs(margin)})` });
+    if (last.result === 'W' && margin >= 13)  flags.push({ label: `Big win (${margin})`, bad: true });
   }
-  // Home underdog
-  if (isHome && lines && lines.home_spread > 0) flags.push('Home dog');
+  if (isHome && lines && lines.home_spread > 0) flags.push({ label: 'Home dog' });
   return flags;
 }
 
 function renderFlagsCell(flags) {
   if (!flags.length) return '<td></td>';
-  return `<td><div class="sit-flags">${flags.map(f => `<span class="sit-flag">${f}</span>`).join('')}</div></td>`;
+  return `<td><div class="sit-flags">${flags.map(f => `<span class="sit-flag${f.bad ? ' sit-bad' : ''}">${f.label}</span>`).join('')}</div></td>`;
 }
 
 function renderCompareTable(g) {
