@@ -133,7 +133,7 @@ button { cursor: pointer; }
 .spark-label { color: var(--text-dim); letter-spacing: .04em; text-transform: uppercase; }
 .spark-value { color: var(--text-muted); }
 .spark-value strong { color: var(--text); font-weight: 700; }
-.spark-svg { display: block; width: 100%; height: 30px; overflow: visible; }
+.spark-svg { display: block; width: 100%; height: 48px; overflow: visible; }
 .spark-svg circle { cursor: default; }
 .spark-svg circle:hover { r: 3.5; }
 
@@ -825,18 +825,27 @@ function sparklineCoords(values, width, height, pad) {
 // Direction arrow is neutral-colored (see .spark-value) — this isn't a
 // "better/worse" comparison the way the compare table's highlighting is,
 // just which way the market moved.
+// snapshot field is "YYYY-MM-DD" (daily closing line, one point per day).
+function fmtSnapDate(iso) {
+  // "YYYY-MM-DD" → "Dec 11" without timezone shift (parse as local noon)
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 function renderSparkline(label, series, valueKey, fmt) {
   const points = series.filter(p => p[valueKey] != null);
   if (points.length < 2) return '';
 
   const values = points.map(p => p[valueKey]);
-  const width = 150, height = 30, pad = 4;
-  const { xs, ys } = sparklineCoords(values, width, height, pad);
+  const width = 150, lineH = 34, labelH = 14, height = lineH + labelH, pad = 4;
+  const { xs, ys } = sparklineCoords(values, width, lineH, pad);
   const pathD = xs.map((x, i) => `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${ys[i].toFixed(1)}`).join(' ');
 
   const dots = xs.map((x, i) => {
-    const when = new Date(points[i].snapshot).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    return `<circle cx="${x.toFixed(1)}" cy="${ys[i].toFixed(1)}" r="2.2" fill="var(--accent)"><title>${when}: ${fmt(values[i])}</title></circle>`;
+    const dateStr = fmtSnapDate(points[i].snapshot);
+    return `
+      <circle cx="${x.toFixed(1)}" cy="${ys[i].toFixed(1)}" r="2.5" fill="var(--accent)"><title>${dateStr}: ${fmt(values[i])}</title></circle>
+      <text x="${x.toFixed(1)}" y="${lineH + 11}" text-anchor="middle" font-size="8" fill="var(--text-dim)" font-family="var(--font-mono)">${dateStr}</text>`;
   }).join('');
 
   const first = values[0], last = values[values.length - 1];
@@ -848,7 +857,7 @@ function renderSparkline(label, series, valueKey, fmt) {
         <span class="spark-label">${label}</span>
         <span class="spark-value">${fmt(first)} ${arrow} <strong>${fmt(last)}</strong></span>
       </div>
-      <svg class="spark-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
+      <svg class="spark-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" style="height:${height}px">
         <path d="${pathD}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
         ${dots}
       </svg>

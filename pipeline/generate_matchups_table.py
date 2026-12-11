@@ -810,17 +810,24 @@ def _line_movement_lookup(path: Path) -> dict:
     if not path.exists():
         return {}
     movement = line_movement(pd.read_parquet(path))
-    return {
-        key: [
+    out = {}
+    for key, series in movement.items():
+        # Downsample to one point per calendar day: keep the last snapshot
+        # of each day so the sparkline shows daily closing lines rather
+        # than every hourly tick.
+        by_day: dict = {}
+        for pt in series:
+            day = str(pt["snapshot_datetime_utc"])[:10]  # "YYYY-MM-DD"
+            by_day[day] = pt  # later snapshot overwrites earlier same-day
+        out[key] = [
             {
-                "snapshot": str(pt["snapshot_datetime_utc"]),
+                "snapshot": day,
                 "home_spread": _clean(pt["home_spread"]),
                 "total_point": _clean(pt["total_point"]),
             }
-            for pt in series
+            for day, pt in sorted(by_day.items())
         ]
-        for key, series in movement.items()
-    }
+    return out
 
 
 def _win_totals_lookup(path: Path, season: int) -> dict:
