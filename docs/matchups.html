@@ -179,21 +179,31 @@ button { cursor: pointer; }
 .compare-wrap { padding: 10px 16px 8px; border-bottom: 1px solid var(--border); }
 .compare-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: .74rem; }
 .compare-table th {
-  font-size: .58rem; letter-spacing: .05em; text-transform: uppercase;
-  color: var(--text-dim); font-weight: 600; text-align: right; padding: 2px 10px 4px;
+  font-size: .68rem; letter-spacing: .04em; text-transform: uppercase;
+  font-family: var(--font-cond); font-weight: 700; color: var(--text-muted);
+  text-align: center; padding: 4px 10px 6px;
 }
-.compare-table th.compare-team-cell, .compare-table td.compare-team-cell {
-  text-align: left; font-family: var(--font-cond); font-weight: 700;
-  letter-spacing: .03em; color: var(--text-muted); text-transform: uppercase; padding-right: 14px;
+.compare-table th.compare-label-cell {
+  text-align: left; font-family: var(--font-mono); font-size: .56rem;
+  color: var(--text-dim); font-weight: 600; letter-spacing: .05em;
+  padding-right: 14px; min-width: 90px;
 }
-.compare-table td { text-align: right; padding: 4px 10px; font-weight: 700; color: var(--text); border-radius: var(--r); }
+.compare-table td { text-align: center; padding: 4px 10px; font-weight: 700; color: var(--text); border-radius: var(--r); }
+.compare-table td.compare-label-cell {
+  text-align: left; font-family: var(--font-mono); font-size: .66rem;
+  font-weight: 500; color: var(--text-muted); padding-right: 14px;
+}
 .compare-table td.compare-better { background: var(--good-dim); color: var(--good); }
 .compare-note { font-size: .6rem; color: var(--text-dim); font-family: var(--font-mono); margin-top: 4px; }
 .compare-record { font-weight: 600; color: var(--text-dim); text-transform: none; letter-spacing: 0; margin-left: 4px; }
 .healthy-note { font-size: .62rem; font-weight: 600; color: var(--text-dim); }
 
-.staff-table th, .staff-table td { text-align: left; }
-.staff-table td { font-weight: 600; }
+@media (max-width: 600px) {
+  .game-body { grid-template-columns: 1fr; }
+  .team-col + .team-col { border-left: none; border-top: 1px solid var(--border); }
+  .team-sub-grid { grid-template-columns: 1fr; }
+  .lines-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+}
 
 .staff-list { font-size: .68rem; color: var(--text-muted); margin-bottom: 10px; line-height: 1.6; }
 .staff-item { display: block; }
@@ -567,28 +577,34 @@ function recordLabel(summary) {
   return summary.ties ? `${summary.wins}-${summary.losses}-${summary.ties}` : `${summary.wins}-${summary.losses}`;
 }
 
-function renderCompareRow(team, summary, otherSummary) {
-  const cells = COMPARE_METRICS.map(m => {
-    const val = summary[m.key];
-    const otherVal = otherSummary[m.key];
-    const better = val != null && otherVal != null && val > otherVal;
-    return `<td class="${better ? 'compare-better' : ''}">${m.fmt(val, summary)}</td>`;
-  }).join('');
-  return `<tr><td class="compare-team-cell">${team} <span class="compare-record">${recordLabel(summary)}</span></td>${cells}</tr>`;
-}
-
 function renderCompareTable(g) {
-  const headCells = COMPARE_METRICS.map(m => `<th>${m.label}</th>`).join('');
-  const awayGp = g.away_team_summary.games_played;
-  const homeGp = g.home_team_summary.games_played;
+  const aw = g.away_team_summary, hw = g.home_team_summary;
+  const awayGp = aw.games_played, homeGp = hw.games_played;
+  const awayRec = recordLabel(aw), homeRec = recordLabel(hw);
+
+  const rows = COMPARE_METRICS.map(m => {
+    const awayVal = aw[m.key], homeVal = hw[m.key];
+    const awayBetter = awayVal != null && homeVal != null && awayVal > homeVal;
+    const homeBetter = homeVal != null && awayVal != null && homeVal > awayVal;
+    return `
+      <tr>
+        <td class="compare-label-cell">${m.label}</td>
+        <td class="${awayBetter ? 'compare-better' : ''}">${m.fmt(awayVal, aw)}</td>
+        <td class="${homeBetter ? 'compare-better' : ''}">${m.fmt(homeVal, hw)}</td>
+      </tr>`;
+  }).join('');
+
   return `
     <div class="compare-wrap">
       <table class="compare-table">
-        <thead><tr><th class="compare-team-cell"></th>${headCells}</tr></thead>
-        <tbody>
-          ${renderCompareRow(g.away_team, g.away_team_summary, g.home_team_summary)}
-          ${renderCompareRow(g.home_team, g.home_team_summary, g.away_team_summary)}
-        </tbody>
+        <thead>
+          <tr>
+            <th class="compare-label-cell"></th>
+            <th>${g.away_team}${awayRec ? ` <span class="compare-record">${awayRec}</span>` : ''}</th>
+            <th>${g.home_team}${homeRec ? ` <span class="compare-record">${homeRec}</span>` : ''}</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
       </table>
       <div class="compare-note">${g.away_team} ${awayGp} game${awayGp === 1 ? '' : 's'} · ${g.home_team} ${homeGp} game${homeGp === 1 ? '' : 's'} played this season</div>
     </div>`;
@@ -608,26 +624,33 @@ const STAFF_FIELDS = [
   { key: 'starting_qb', asOfKey: null, label: 'QB' },
 ];
 
-function renderStaffRow(team, summary) {
-  const season = DATA.season;
-  const cells = STAFF_FIELDS.map(f => {
-    const name = summary[f.key];
-    const asOf = f.asOfKey ? summary[f.asOfKey] : (name != null ? season : null);
-    return `<td>${name || '—'}${staleTag(season, asOf)}</td>`;
-  }).join('');
-  return `<tr><td class="compare-team-cell">${team}</td>${cells}</tr>`;
-}
-
 function renderStaffTable(g) {
-  const headCells = STAFF_FIELDS.map(f => `<th>${f.label}</th>`).join('');
+  const aw = g.away_team_summary, hw = g.home_team_summary;
+  const season = DATA.season;
+
+  const rows = STAFF_FIELDS.map(f => {
+    const awayName = aw[f.key], homeName = hw[f.key];
+    const awayAsOf = f.asOfKey ? aw[f.asOfKey] : (awayName != null ? season : null);
+    const homeAsOf = f.asOfKey ? hw[f.asOfKey] : (homeName != null ? season : null);
+    return `
+      <tr>
+        <td class="compare-label-cell">${f.label}</td>
+        <td>${awayName || '—'}${staleTag(season, awayAsOf)}</td>
+        <td>${homeName || '—'}${staleTag(season, homeAsOf)}</td>
+      </tr>`;
+  }).join('');
+
   return `
     <div class="compare-wrap">
-      <table class="compare-table staff-table">
-        <thead><tr><th class="compare-team-cell"></th>${headCells}</tr></thead>
-        <tbody>
-          ${renderStaffRow(g.away_team, g.away_team_summary)}
-          ${renderStaffRow(g.home_team, g.home_team_summary)}
-        </tbody>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th class="compare-label-cell"></th>
+            <th>${g.away_team}</th>
+            <th>${g.home_team}</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
       </table>
     </div>`;
 }
