@@ -569,8 +569,15 @@ DL_SLOT_WEIGHTS = _dl_slot_weights()
 _SUFFIX_RE = re.compile(r"\s+(jr|sr|ii|iii|iv|v)\Z")
 
 
+# Nickname → legal-name mappings for players whose ESPN depth-chart name
+# doesn't match EA's Madden roster name. Keyed on the normalized nickname.
+_NAME_ALIASES = {
+    "andy borregales": "andres borregales",
+}
+
 def _norm_player_name(name: str) -> str:
-    return _SUFFIX_RE.sub("", name.replace(".", "").strip().lower())
+    normed = _SUFFIX_RE.sub("", name.replace(".", "").strip().lower())
+    return _NAME_ALIASES.get(normed, normed)
 
 
 _INACTIVE_STATUSES = {
