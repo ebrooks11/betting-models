@@ -43,6 +43,7 @@ and a matchups page is a list of per-game cards, not a table. Shape here:
         "game_date": "...", "kickoff_et": "...",
         "away_team": "ATL", "home_team": "GB",
         "lines": {"bookmaker": "draftkings", "home_moneyline": ..., ...} | null,
+        "line_movement": [ {snapshot, home_spread, total_point}, ... ],
         "final": {"home_score": 24, "away_score": 17} | null,
         "away_team_summary": { ...see _team_summary_for_season/_coordinators_with_fallback...,
                                 "wins": 5, "losses": 2, "ties": 0,
@@ -50,7 +51,10 @@ and a matchups page is a list of per-game cards, not a table. Shape here:
                                                     team_score, opp_score, result,
                                                     covered, total_result}, ... ],
                                 "full_schedule": [ {week, opponent, home_away, game_date,
-                                                     team_score, opp_score, result}, ... ] },
+                                                     team_score, opp_score, result,
+                                                     covered, total_result,
+                                                     opponent_starting_qb}, ... ],
+                                "rest_days": 7 | null },
         "home_team_summary": { ... },
         "away_injuries": [ {player, pos, status, injury, practice: [d1,d2,d3],
                              game_day_inactive, expected_return, notes,
@@ -283,6 +287,16 @@ quietly stopped mattering once the game ended.
 
 Recent form (recent_games)
 -------------------------------
+Still computed and present in the JSON, but no longer rendered anywhere
+on the matchups page — docs/matchups.html's last-5-games form strip
+(cards plus separate ATS/O-U pill rows) was removed once the project
+owner compared it against showing the same ATS/O-U outcomes inline in
+the full_schedule table below and preferred that table. Left in the
+data rather than removed outright since nothing else here depends on
+removing it and a future UI might still want it; if that stops being
+true this field is safe to delete along with _team_game_log/
+_recent_games_before_week.
+
 Each team's last up to RECENT_GAMES_WINDOW (5) played REG-season games
 this season, strictly before the one being shown — see _team_game_log
 and _recent_games_before_week. Current season only, same as the
@@ -316,11 +330,38 @@ shown" — the same complete slate is attached to every week's card,
 since a team's full-season schedule is a fixed fact, not something that
 should look different depending on which week of the page you're
 browsing, and (3) includes games NOT YET PLAYED, with team_score/
-opp_score/result all null for those, rather than only listing games
-played so far. A played game's result/score fields are populated exactly
-like recent_games' own (same W/L/T convention), just without the
-covered/total_result ATS/O-U grading recent_games carries — this is a
-schedule-at-a-glance list, not a betting-form strip.
+opp_score/result/covered/total_result/opponent_starting_qb all null for
+those, rather than only listing games played so far.
+
+covered/total_result use the exact same nflverse-closing-line grading
+recent_games' own fields do (see _team_game_log's comments for the
+formulas and the spread_line/home_spread sign-convention caveat) — this
+list originally shipped without them ("a schedule-at-a-glance list, not
+a betting-form strip"), but the project owner asked to add them here to
+compare against the form strip's own ATS/O-U pills. That comparison is
+now settled: the form strip (and its pills) was removed from
+docs/matchups.html in favor of showing the same outcomes inline here,
+one row per game, alongside each game's opponent_starting_qb (below).
+
+opponent_starting_qb is the OTHER team's actual starting QB for that
+specific game (format "F.Last", e.g. "L.Jackson" — straight off
+team_games.parquet, see _starting_qb_by_team_week), not a projection:
+null until the game has actually been played and team_games.parquet has
+a row for it, same no-lookahead discipline as every other field here.
+
+Rest days (rest_days)
+-------------------------
+Days between THIS week's game and the team's immediately preceding game,
+by actual calendar date rather than week number — see
+_rest_days_by_team. Sorting by date rather than week means a bye week
+correctly shows up as extra rest (the games on either side of the bye are
+still "consecutive" in this sort, just 14 days apart instead of 7) and a
+Thursday-night game correctly shows up as short rest (4 days instead of
+7), without either case needing its own special-cased logic. Null for a
+team's first game of the season, since there's no preceding game to diff
+against — rather than inventing some default number, that's a real "not
+applicable yet" case the page should show as blank, same as every other
+before-this-team-has-played null on this page.
 
 Game lines
 -------------
@@ -333,6 +374,28 @@ matchup — most commonly because the game has already kicked off (books
 pull lines once a game starts) or the odds Sheet simply hasn't been
 snapshotted for that far-out a game yet; either way, the page should
 render fine without it.
+
+Line movement (line_movement)
+----------------------------------
+Companion to lines above, for the same (home_team, away_team): instead
+of "the line right now," the home spread and the game total's whole path
+to get there, oldest-to-newest. Built via
+pipeline/fetch_game_lines_from_sheet.py's line_movement(), which uses
+the SAME single-bookmaker selection as current_lines() (DraftKings if
+present, else whichever book has this event's most recent snapshot) —
+using the same book for both the headline line and its movement history
+means the two always agree with each other, and the series can't appear
+to jump just because a different book happened to get read at a
+different snapshot.
+
+Each point is {snapshot (ISO datetime string), home_spread, total_point}
+— either field can be independently null for a given snapshot (the two
+markets aren't always captured together in the same scrape), and the
+whole list is empty (not a missing key) for a game with no snapshot
+history yet, e.g. one far enough out that the daily odds-snapshot
+workflow hasn't logged it. This only covers two numbers (spread and
+total), not moneyline or alternate lines/other bookmakers — those would
+need their own series if ever wanted, same pattern.
 """
 
 import json
@@ -733,6 +796,33 @@ def _game_lines_lookup(path: Path) -> dict:
     return lookup
 
 
+def _line_movement_lookup(path: Path) -> dict:
+    """{(home_team, away_team): [ {snapshot_datetime_utc, home_spread,
+    total_point}, ... ]} — see pipeline/fetch_game_lines_from_sheet.py's
+    line_movement() for the single-bookmaker reduction this wraps,
+    and this file's "Line movement" docstring section for how it's
+    displayed. Empty list (not missing key) for a game with no snapshot
+    history at all yet, same "nothing to show, not an error" convention
+    as every other optional section on this page."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from pipeline.fetch_game_lines_from_sheet import line_movement
+
+    if not path.exists():
+        return {}
+    movement = line_movement(pd.read_parquet(path))
+    return {
+        key: [
+            {
+                "snapshot": str(pt["snapshot_datetime_utc"]),
+                "home_spread": _clean(pt["home_spread"]),
+                "total_point": _clean(pt["total_point"]),
+            }
+            for pt in series
+        ]
+        for key, series in movement.items()
+    }
+
+
 def _win_totals_lookup(path: Path, season: int) -> dict:
     if not path.exists():
         return {}
@@ -892,7 +982,21 @@ def _recent_games_before_week(log: pd.DataFrame, season: int, week: int, team: s
     ]
 
 
-def _full_schedule_by_team(sched: pd.DataFrame) -> dict:
+def _starting_qb_by_team_week(team_games: pd.DataFrame, season: int) -> dict:
+    """(week, team) -> starting_qb for every PLAYED game this season,
+    straight from team_games.parquet's own per-game column (already
+    formatted "F.Last", e.g. "L.Jackson" — see that table's own
+    docstring, no reformatting needed here). Unlike
+    _starting_qbs_before_week (which looks BACKWARD from a given week to
+    find each team's most recently known starter, for previewing an
+    upcoming game), this is keyed by the exact week a QB actually
+    started — for attaching to a specific past game in full_schedule,
+    where "who started" is a settled historical fact, not a projection."""
+    df = team_games[(team_games.season == season) & team_games.starting_qb.notna()]
+    return {(int(r.week), r.team): r.starting_qb for r in df.itertuples()}
+
+
+def _full_schedule_by_team(sched: pd.DataFrame, qb_by_team_week: dict) -> dict:
     """Every REG-season game for every team, current season only, ordered
     by week ascending — the full slate (played AND not-yet-played), unlike
     _recent_games_before_week's rolling last-5 window above. Not "before
@@ -900,16 +1004,41 @@ def _full_schedule_by_team(sched: pd.DataFrame) -> dict:
     which week the page happens to be browsing, since "what's this team's
     whole season look like" is a fixed fact, not something that should
     change as you flip weeks. Unplayed games carry null team_score/
-    opp_score/result rather than being left out, so the list is always
-    the team's complete week-1-through-however-many-weeks slate."""
-    played = sched["home_score"].notna() & sched["away_score"].notna()
+    opp_score/result/covered/total_result/opponent_starting_qb rather
+    than being left out, so the list is always the team's complete
+    week-1-through-however-many-weeks slate.
 
-    home = sched.rename(columns={
+    covered/total_result use the exact same grading as _team_game_log
+    above (spread_line/total_line, nflverse's historical closing lines —
+    see that function's own comments for the sign convention and why
+    those lines specifically, not data/game_lines.parquet's accumulated
+    snapshots). opponent_starting_qb is the OTHER team's actual starter
+    for that specific game (via qb_by_team_week), null for a game that
+    hasn't been played yet, same "no lookahead" discipline as every other
+    before-it-happens null on this page — there's no "projected" starter
+    shown here, just the settled fact once there is one."""
+    s = sched.copy()
+    played = s["home_score"].notna() & s["away_score"].notna()
+
+    home_margin = s["home_score"] - s["away_score"]
+    cover_diff = home_margin - s["spread_line"]
+    s["_cover_side"] = None
+    s.loc[s.spread_line.notna() & (cover_diff > 0), "_cover_side"] = "home"
+    s.loc[s.spread_line.notna() & (cover_diff < 0), "_cover_side"] = "away"
+    s.loc[s.spread_line.notna() & (cover_diff == 0), "_cover_side"] = "push"
+
+    actual_total = s["home_score"] + s["away_score"]
+    s["_total_result"] = None
+    s.loc[s.total_line.notna() & (actual_total > s["total_line"]), "_total_result"] = "over"
+    s.loc[s.total_line.notna() & (actual_total < s["total_line"]), "_total_result"] = "under"
+    s.loc[s.total_line.notna() & (actual_total == s["total_line"]), "_total_result"] = "push"
+
+    home = s.rename(columns={
         "home_team": "team", "away_team": "opponent",
         "home_score": "team_score", "away_score": "opp_score",
     }).copy()
     home["home_away"] = "home"
-    away = sched.rename(columns={
+    away = s.rename(columns={
         "away_team": "team", "home_team": "opponent",
         "away_score": "team_score", "home_score": "opp_score",
     }).copy()
@@ -917,12 +1046,19 @@ def _full_schedule_by_team(sched: pd.DataFrame) -> dict:
     home["played"] = played.values
     away["played"] = played.values
 
-    cols = ["week", "team", "opponent", "team_score", "opp_score", "home_away", "gameday", "played"]
+    cols = ["week", "team", "opponent", "team_score", "opp_score", "home_away", "gameday", "played", "_cover_side", "_total_result"]
     log = pd.concat([home[cols], away[cols]], ignore_index=True)
     log["result"] = None
     log.loc[log["played"] & (log["team_score"] > log["opp_score"]), "result"] = "W"
     log.loc[log["played"] & (log["team_score"] < log["opp_score"]), "result"] = "L"
     log.loc[log["played"] & (log["team_score"] == log["opp_score"]), "result"] = "T"
+    # covered: whether THIS team (not just the home side) covered — same
+    # "push" handling as _team_game_log's own covered column.
+    log["covered"] = pd.Series([None] * len(log), dtype=object)
+    log.loc[log["_cover_side"] == log["home_away"], "covered"] = True
+    log.loc[(log["_cover_side"].notna()) & (log["_cover_side"] != log["home_away"]) & (log["_cover_side"] != "push"), "covered"] = False
+    log.loc[log["_cover_side"] == "push", "covered"] = "push"
+    log = log.rename(columns={"_total_result": "total_result"}).drop(columns=["_cover_side"])
 
     out = {}
     for team, g in log.groupby("team"):
@@ -936,13 +1072,42 @@ def _full_schedule_by_team(sched: pd.DataFrame) -> dict:
                 "team_score": int(r.team_score) if r.played else None,
                 "opp_score": int(r.opp_score) if r.played else None,
                 "result": _clean(r.result),
+                "covered": _clean(r.covered),
+                "total_result": _clean(r.total_result),
+                "opponent_starting_qb": qb_by_team_week.get((int(r.week), r.opponent)),
             }
             for r in g.itertuples()
         ]
     return out
 
 
-def _team_summary_entry(team, summaries, coordinators, starting_qbs, win_totals, roster_ratings, roster_ratings_healthy, ol_ratings, dl_ratings, qb_ratings, week, recent_games, full_schedules, power_records):
+def _rest_days_by_team(sched: pd.DataFrame) -> dict:
+    """Returns {(team, week): rest_days} — the number of days between a
+    team's game in that week and its immediately preceding game, sorted
+    by actual calendar date rather than week number so a bye week
+    correctly shows up as extra rest (the two surrounding games are still
+    "consecutive" in this sort, just >7 days apart) and a Thursday game
+    correctly shows up as short rest, without either case needing to be
+    special-cased. A team's first game of the season has no preceding
+    game to diff against, so it's simply absent from this dict (null on
+    the page) rather than reported as some made-up default."""
+    home = sched[["week", "home_team", "gameday"]].rename(columns={"home_team": "team"})
+    away = sched[["week", "away_team", "gameday"]].rename(columns={"away_team": "team"})
+    log = pd.concat([home, away], ignore_index=True)
+    log["gameday"] = pd.to_datetime(log["gameday"])
+
+    out = {}
+    for team, g in log.groupby("team"):
+        g = g.sort_values("gameday")
+        prev_date = None
+        for r in g.itertuples():
+            if prev_date is not None:
+                out[(team, int(r.week))] = (r.gameday - prev_date).days
+            prev_date = r.gameday
+    return out
+
+
+def _team_summary_entry(team, summaries, coordinators, starting_qbs, win_totals, roster_ratings, roster_ratings_healthy, ol_ratings, dl_ratings, qb_ratings, week, recent_games, full_schedules, rest_days_lookup, power_records):
     entry = dict(summaries.get(team, {
         "games_played": 0, "wins": 0, "losses": 0, "ties": 0,
         "point_differential": None, "points_per_game": None,
@@ -974,6 +1139,7 @@ def _team_summary_entry(team, summaries, coordinators, starting_qbs, win_totals,
     entry["qb_rating"] = _clean(qb_ratings.get((team, week)))
     entry["recent_games"] = recent_games.get(team, [])
     entry["full_schedule"] = full_schedules.get(team, [])
+    entry["rest_days"] = rest_days_lookup.get((team, week))
     power = power_records.get(team, {
         "power_wins": 0, "power_losses": 0, "power_wins_full": 0, "power_losses_full": 0,
     })
@@ -1002,6 +1168,7 @@ def build():
     team_games = pd.read_parquet(DATA_DIR / "team_games.parquet")
     coordinators = _coordinators_with_fallback(team_games, season)
     lines_lookup = _game_lines_lookup(DATA_DIR / "game_lines.parquet")
+    line_movement_lookup = _line_movement_lookup(DATA_DIR / "game_lines.parquet")
     win_totals = _win_totals_lookup(DATA_DIR / "win_totals.parquet", season)
     snap_counts = pd.read_parquet(DATA_DIR / "snap_counts.parquet", columns=[
         "season", "week", "team", "player", "offense_snaps", "offense_pct", "defense_snaps", "defense_pct", "st_snaps",
@@ -1012,7 +1179,9 @@ def build():
     game_log = _team_game_log(schedules)
     all_teams = sorted(set(sched["home_team"]) | set(sched["away_team"]))
     power_record_by_week = _power_record_before_week(sched)
-    full_schedules = _full_schedule_by_team(sched)
+    qb_by_team_week = _starting_qb_by_team_week(team_games, season)
+    full_schedules = _full_schedule_by_team(sched, qb_by_team_week)
+    rest_days_lookup = _rest_days_by_team(sched)
 
     weeks = sorted(sched["week"].unique().tolist())
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -1052,9 +1221,10 @@ def build():
                 "away_team": away,
                 "home_team": home,
                 "lines": lines_lookup.get((home, away)),
+                "line_movement": line_movement_lookup.get((home, away), []),
                 "final": {"home_score": int(g["home_score"]), "away_score": int(g["away_score"])} if played else None,
-                "away_team_summary": _team_summary_entry(away, summaries, coordinators, starting_qbs, win_totals, roster_ratings, roster_ratings_healthy, ol_ratings, dl_ratings, qb_ratings, week, recent_games, full_schedules, power_records),
-                "home_team_summary": _team_summary_entry(home, summaries, coordinators, starting_qbs, win_totals, roster_ratings, roster_ratings_healthy, ol_ratings, dl_ratings, qb_ratings, week, recent_games, full_schedules, power_records),
+                "away_team_summary": _team_summary_entry(away, summaries, coordinators, starting_qbs, win_totals, roster_ratings, roster_ratings_healthy, ol_ratings, dl_ratings, qb_ratings, week, recent_games, full_schedules, rest_days_lookup, power_records),
+                "home_team_summary": _team_summary_entry(home, summaries, coordinators, starting_qbs, win_totals, roster_ratings, roster_ratings_healthy, ol_ratings, dl_ratings, qb_ratings, week, recent_games, full_schedules, rest_days_lookup, power_records),
                 "away_injuries": _team_injuries(inj, season, week, away, snap_shares, week1_starters, player_ids, madden_ratings, injury_replacements),
                 "home_injuries": _team_injuries(inj, season, week, home, snap_shares, week1_starters, player_ids, madden_ratings, injury_replacements),
             })

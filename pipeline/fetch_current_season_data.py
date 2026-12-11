@@ -41,6 +41,7 @@ copy of those you might already have for other pages:
     python3 pipeline/fetch_current_season_data.py
 """
 
+import io
 import sys
 from datetime import date
 from pathlib import Path
@@ -68,8 +69,28 @@ def current_season() -> int:
     return today.year if today.month >= 3 else today.year - 1
 
 
+# nfl_data_py.import_schedules() is broken, confirmed directly
+# (2026-12-02): it hardcodes a fetch from
+# http://www.habitatring.com/games.csv — a personal mirror a longtime
+# nflverse contributor used to publish this exact file from — and that
+# domain now 404s outright. Still true in the latest release on PyPI
+# (0.3.3) at the time this was found, so this isn't a "wait for a point
+# release" problem; the library itself needs a code change upstream that
+# hasn't happened. The same data's actual canonical home is nflverse's
+# own GitHub repo (confirmed identical column set to what
+# import_schedules() used to return), so _fetch_schedules fetches that
+# directly instead of going through the broken library function — every
+# other current-season fetch in this file (_fetch_pbp, _fetch_ngs below)
+# still goes through nfl_data_py normally, since only import_schedules
+# is known to be affected.
+_SCHEDULES_URL = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
+
+
 def _fetch_schedules(season: int) -> pd.DataFrame:
-    return nfl.import_schedules([season])
+    resp = requests.get(_SCHEDULES_URL, timeout=30)
+    resp.raise_for_status()
+    scheds = pd.read_csv(io.StringIO(resp.text))
+    return scheds[scheds["season"] == season].reset_index(drop=True)
 
 
 def _fetch_pbp(season: int) -> pd.DataFrame:

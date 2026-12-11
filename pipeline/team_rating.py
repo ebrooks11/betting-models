@@ -58,16 +58,77 @@ little wider than the realized-scoring spread above; 9 is a conservative
 pick given that, not an aggressive one.
 
 ------------------------------------------------------------------------
+Backtest: roster_rating against the closing spread
+------------------------------------------------------------------------
+The project owner asked how often roster_rating's implied margin lands
+on the side of the spread that actually covered. See
+pipeline/backtest_roster_rating.py for the runnable methodology; summary
+here so the finding is discoverable from this file too, not just that
+script.
+
+As of 2026-11-27 (season through week 11): 53.2% — 83 of 156 graded
+picks (163 played games had both a closing spread and ratings for both
+teams; 6 were actual pushes and 1 had a dead-even model/market edge,
+excluded from the graded count rather than counted as wrong). That's
+barely above a coin flip, and with only 156 games the gap from 50% isn't
+statistically meaningful — this is NOT evidence of real edge against the
+market, just a first read. Per-week accuracy ranged 35.7%-78.6% with no
+visible trend across the season, consistent with noise from small
+per-week samples (13-16 games) rather than a real pattern. This exact
+number will drift run to run as injury_reports.parquet keeps getting
+synced (confirmed directly: one week's graded count changed by a single
+game between two runs minutes apart, from a late injury-status
+correction on an already-past week) — treat it as "about 53%," not a
+number to cite to the decimal.
+
+Follow-up check: does a bigger edge mean more confidence? No — checked
+directly, games where the model disagreed with the market by more than
+3 points hit at 52.0% (52/100), actually slightly WORSE than the 55.4%
+(31/56) for games within 3 points of the market. See
+backtest_roster_rating.py's summarize_by_edge() for the exact split.
+
+Known limitation, deliberately set aside for now per the project owner's
+own call ("we can worry about the depth charts later"): this backtest
+grades every week using the SAME current depth-chart snapshot described
+above, not a true per-week historical one — only the Madden-ratings
+snapshot and that week's real injury-report substitutions are actually
+week-specific (see "Which Madden snapshot applies" below). So an
+early-season week in this backtest is graded against a roster that may
+not match what was actually fielded that far back. Worth revisiting once
+data/depth_chart.parquet has enough accumulated snapshots to pick
+"whichever snapshot was current as of that week" instead of always the
+latest one.
+
+------------------------------------------------------------------------
 Which players count, and how they're identified (data sources)
 ------------------------------------------------------------------------
 Starters come from data/depth_chart.parquet (ESPN's own stated depth
-chart — ONE value per (team, position, slot_index), see fetch_depth_chart.py).
-Known limitation, stated plainly: that file is a single current-week
-snapshot, not an accumulating weekly history the way injury_reports.parquet
-is — so there is no way to know who ESPN listed as starting QB in, say,
-Week 2 after the fact. Every week's rating in this file is therefore
-built from the SAME current depth chart (who's listed as starting now),
-not a week-specific one. What DOES vary week to week is (1) which Madden
+chart — ONE value per (team, position, slot_index) PER SCRAPED WEEK, see
+fetch_depth_chart.py). That file actually accumulates one snapshot per
+week it's scraped (like injury_reports.parquet), NOT a single
+always-current snapshot — an earlier version of this docstring claimed
+the opposite, which was true when it was written but became false once
+fetch_current_season_data.py started splicing in a new week's snapshot
+alongside every earlier one instead of overwriting it. _load_depth_
+madden_injuries explicitly narrows to only the MOST RECENTLY scraped
+week's rows (`depth_chart.week == depth_chart.week.max()`) before this
+file ever sees it — without that filter, a team whose starter changed
+between two scraped weeks (e.g. an injury promoting a backup) ends up
+with BOTH weeks' depth_rank==1 player colliding at the same slot, and
+whichever one happens to sort first silently wins regardless of which is
+actually current (confirmed as a real bug, not hypothetical: Baltimore's
+QB1 was Lamar Jackson in an older scraped snapshot and Jacoby Brissett in
+the next one after an injury; before this filter existed, qb_rating kept
+resolving to Jackson's overall even in weeks Brissett was ESPN's actual
+listed starter). So: every week's rating in this file is still built from
+the SAME current depth chart (who's listed as starting now, not a
+week-specific one) — that part of the original design is unchanged and
+correct, it's just now enforced by an explicit max-week filter instead of
+being true "for free" because the file only ever held one snapshot. There
+is still no way to know who ESPN listed as starting QB in, say, Week 2
+after the fact (depth_chart.parquet's earlier snapshots exist now, but
+nothing here reads them for anything — only the latest is ever used).
+What DOES vary week to week is (1) which Madden
 ratings snapshot applies (see _madden_iteration_for_week) and (2) which
 of those depth-chart starters were actually unavailable that specific
 week per data/injury_reports.parquet's real per-week history — so a
@@ -244,14 +305,16 @@ BEFORE week N+1 — i.e. they're the right snapshot to use for week N+1's
 game. So: NFL week 1 uses "1-base" (Launch/preseason) ratings, since no
 in-season snapshot exists yet; NFL week W (W >= 2) uses
 "madden-ratings-week-{W-1}". Once a requested week is beyond the latest
-snapshot actually scraped (this is a manual process — see
-fetch_madden_ratings.py — not something that updates itself every week),
-this falls back to whatever the latest available snapshot is, same
-"most recent wins" rule generate_matchups_table.py's own
-_madden_iteration_rank already uses. That means every future week's
-rating is frozen at the most recently scraped ratings until the next
-manual Madden scrape, which is an accepted, documented staleness, not a
-bug.
+snapshot actually scraped (this is refreshed weekly by
+.github/workflows/madden_ratings_refresh.yml — see
+fetch_madden_ratings.py — so normally no more than a few days stale, but
+not instantaneous either), this falls back to whatever the latest
+available snapshot is, same "most recent wins" rule
+generate_matchups_table.py's own _madden_iteration_rank already uses.
+That means a week's rating can be frozen at the most recently scraped
+ratings for up to a week if EA hasn't published a new snapshot yet (or,
+rarely, if that week's automated refresh failed), which is an accepted,
+documented staleness, not a bug.
 
 ------------------------------------------------------------------------
 Offensive Line Rating, Defensive Line Rating (ol_ratings_by_week,
@@ -661,6 +724,16 @@ def _load_depth_madden_injuries(season: int):
 
     depth_chart = pd.read_parquet(depth_chart_path)
     depth_chart = depth_chart[depth_chart.season == season]
+    # depth_chart.parquet accumulates one snapshot per scraped week (see
+    # fetch_current_season_data.py's _splice_week) — narrow to only the
+    # MOST RECENTLY scraped week's rows, since this file's whole design
+    # (see docstring's "Which players count" section) is "the current
+    # depth chart," not a week-specific history. Without this filter, a
+    # team whose starter changed between two scraped weeks ends up with
+    # both weeks' depth_rank==1 player colliding at the same slot, and
+    # _resolve_slot can silently pick the stale one.
+    if not depth_chart.empty:
+        depth_chart = depth_chart[depth_chart.week == depth_chart["week"].max()]
     madden = pd.read_parquet(madden_path)
     madden = madden[madden.season == season]
     injuries = pd.read_parquet(injuries_path)
