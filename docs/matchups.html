@@ -862,8 +862,10 @@ function sparklineCoords(values, width, height, pad) {
 // just which way the market moved.
 // snapshot field is "YYYY-MM-DD" (daily closing line, one point per day).
 function fmtSnapDate(iso) {
-  // "YYYY-MM-DD" → "Dec 11" without timezone shift (parse as local noon)
-  const [y, m, d] = iso.split('-').map(Number);
+  // Handles both "YYYY-MM-DD" (new pipeline) and full ISO timestamps (old data).
+  // Always parse as local date from the YYYY-MM-DD prefix to avoid UTC midnight
+  // shifting the date back by one day in negative-offset timezones.
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
