@@ -181,6 +181,13 @@ button { cursor: pointer; }
 .compare-table td.compare-better { background: var(--good-dim); color: var(--good); }
 .compare-note { font-size: .6rem; color: var(--text-dim); font-family: var(--font-mono); margin-top: 4px; }
 .compare-record { font-weight: 600; color: var(--text-dim); text-transform: none; letter-spacing: 0; margin-left: 4px; }
+.sit-flags { display: flex; flex-wrap: wrap; gap: 4px; }
+.sit-flag {
+  font-family: var(--font-mono); font-size: .58rem; font-weight: 700;
+  letter-spacing: .03em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 20px;
+  background: var(--good-dim); color: var(--good);
+}
 .healthy-note { font-size: .62rem; font-weight: 600; color: var(--text-dim); }
 
 @media (max-width: 600px) {
@@ -601,10 +608,38 @@ function recordLabel(summary) {
   return summary.ties ? `${summary.wins}-${summary.losses}-${summary.ties}` : `${summary.wins}-${summary.losses}`;
 }
 
+function situationFlags(summary, isHome, lines) {
+  const flags = [];
+  // Extended rest: bye (null rest_days or ≥14) or 10+ days
+  const rest = summary.rest_days;
+  if (rest == null || rest >= 14) flags.push('Bye week');
+  else if (rest >= 10) flags.push(`${rest}d rest`);
+  // Coming off a big loss (13+ point margin)
+  const last = (summary.recent_games || [])[0];
+  if (last && last.result === 'L') {
+    const margin = last.opp_score - last.team_score;
+    if (margin >= 13) flags.push(`L by ${margin}`);
+  }
+  // Home underdog
+  if (isHome && lines && lines.home_spread > 0) flags.push('Home dog');
+  return flags;
+}
+
+function renderFlagsCell(flags) {
+  if (!flags.length) return '<td></td>';
+  return `<td><div class="sit-flags">${flags.map(f => `<span class="sit-flag">${f}</span>`).join('')}</div></td>`;
+}
+
 function renderCompareTable(g) {
   const aw = g.away_team_summary, hw = g.home_team_summary;
   const awayGp = aw.games_played, homeGp = hw.games_played;
   const awayRec = recordLabel(aw), homeRec = recordLabel(hw);
+
+  const awayFlags = situationFlags(aw, false, g.lines);
+  const homeFlags = situationFlags(hw, true, g.lines);
+  const flagRow = (awayFlags.length || homeFlags.length)
+    ? `<tr><td class="compare-label-cell">Situation</td>${renderFlagsCell(awayFlags)}${renderFlagsCell(homeFlags)}</tr>`
+    : '';
 
   const rows = COMPARE_METRICS.map(m => {
     const awayVal = aw[m.key], homeVal = hw[m.key];
@@ -628,7 +663,7 @@ function renderCompareTable(g) {
             <th>${g.home_team}${homeRec ? ` <span class="compare-record">${homeRec}</span>` : ''}</th>
           </tr>
         </thead>
-        <tbody>${rows}</tbody>
+        <tbody>${flagRow}${rows}</tbody>
       </table>
       <div class="compare-note">${g.away_team} ${awayGp} game${awayGp === 1 ? '' : 's'} · ${g.home_team} ${homeGp} game${homeGp === 1 ? '' : 's'} played this season</div>
     </div>`;
