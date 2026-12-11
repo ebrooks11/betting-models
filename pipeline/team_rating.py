@@ -572,7 +572,12 @@ _SUFFIX_RE = re.compile(r"\s+(jr|sr|ii|iii|iv|v)\Z")
 # Nickname → legal-name mappings for players whose ESPN depth-chart name
 # doesn't match EA's Madden roster name. Keyed on the normalized nickname.
 _NAME_ALIASES = {
-    "andy borregales": "andres borregales",
+    "andy borregales":   "andres borregales",   # NE kicker: ESPN nickname vs Madden full name
+    "olaivavega ioane":  "vega ioane",           # BAL RG: ESPN full first name vs Madden nickname
+    "cameron heyward":   "cam heyward",          # PIT DT: ESPN full name vs Madden nickname
+    "chig okonkwo":      "chigoziem okonkwo",    # WAS TE: ESPN nickname vs Madden full name
+    "josh uche":         "joshua uche",          # MIA EDGE: ESPN nickname vs Madden full name
+    "cam bynum":         "camryn bynum",         # IND FS: ESPN nickname vs Madden full name
 }
 
 def _norm_player_name(name: str) -> str:
