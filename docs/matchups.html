@@ -196,9 +196,9 @@ button { cursor: pointer; }
   .game-head, .lines-row, .final-row, .line-movement, .no-lines { padding-left: 10px; padding-right: 10px; }
   .compare-wrap { padding-left: 10px; padding-right: 10px; }
   .team-col { padding: 8px 10px; }
-  .game-body { grid-template-columns: 1fr; }
-  .team-col + .team-col { border-left: none; border-top: 1px solid var(--border); }
-  .team-sub-grid { grid-template-columns: 1fr; }
+  .game-body { grid-template-columns: 1fr 1fr; }
+  .team-sub-grid { display: none; }
+  .cross-row { display: block; }
   .lines-row { flex-direction: column; align-items: flex-start; gap: 4px; }
   .compare-table { font-size: .68rem; }
   .compare-table th, .compare-table td { padding: 3px 6px; }
@@ -290,6 +290,18 @@ button { cursor: pointer; }
 .team-sub-grid { display: grid; grid-template-columns: 210px 1fr; gap: 0 14px; margin-top: 2px; }
 .team-sub-pane { min-width: 0; }
 .team-sub-pane + .team-sub-pane { border-left: 1px solid var(--border); }
+
+/* Mobile cross-team rows — two equal cols, one per team (hidden on desktop) */
+.cross-row { display: none; }
+.cross-row-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--border); }
+.cross-col { padding: 8px 10px; min-width: 0; }
+.cross-col + .cross-col { border-left: 1px solid var(--border); }
+.cross-col-head { font-family: var(--font-cond); font-weight: 700; font-size: .78rem; letter-spacing: .04em; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; }
+/* Collapsible injuries */
+details.cross-injury { border-top: 1px solid var(--border); }
+details.cross-injury > summary { padding: 7px 10px; font-family: var(--font-cond); font-weight: 700; font-size: .78rem; letter-spacing: .04em; color: var(--text-muted); text-transform: uppercase; cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; }
+details.cross-injury > summary::after { content: '▸'; font-size: .65rem; color: var(--text-dim); }
+details.cross-injury[open] > summary::after { content: '▾'; }
 
 /* Full-season schedule (see renderFullSchedule) — one line per game:
    week/opponent (with the opponent's starting QB in parens), then the
@@ -773,27 +785,16 @@ function renderFullSchedule(fullSchedule) {
   return `<div class="schedule-list">${fullSchedule.map(renderScheduleRow).join('')}</div>`;
 }
 
-function renderTeamCol(team, summary, injuries) {
-  // No frontend re-sort WITHIN a position group — generate_matchups_table.py's
-  // _team_injuries already orders this list (inactive-in-any-way first,
-  // then Madden rating descending, then snap_share descending, then
-  // name; see that file's "Injury ordering" docstring section). Grouping
-  // BY position group is still done here, in groupInjuriesByPosition
-  // below, without touching that order. Questionable/No
-  // designation players are still in the underlying data (and still
-  // factor into likely_starter/sorting upstream) but aren't shown here —
-  // this page only wants players who are actually not expected to play.
+function buildTeamContent(team, summary, injuries) {
+  // Returns { scheduleHtml, injuriesHtml } — shared by desktop sub-grid
+  // and the mobile cross-team rows in renderGameCard.
   const rows = injuries.filter(r => r.status !== 'Questionable' && r.status !== 'No designation');
 
-  let injuriesHtml = `<div class="sub-head">Injuries</div>`;
+  let injuriesHtml = '';
   if (!rows.length) {
     injuriesHtml += `<div class="empty-note">No injuries reported</div>`;
   } else {
     injuriesHtml += renderPositionSummary(team, rows);
-    // The position-pill filter (if any) only narrows what's LISTED below
-    // the pills — positionCounts/renderPositionSummary above already ran
-    // on the full `rows`, so every pill (including ones at 0 matches once
-    // filtered) stays visible and clickable regardless of which one is active.
     const activeFilter = positionFilters[team];
     const displayRows = activeFilter ? rows.filter(r => POS_GROUP[r.pos] === activeFilter) : rows;
     injuriesHtml += displayRows.length
@@ -801,23 +802,18 @@ function renderTeamCol(team, summary, injuries) {
       : `<div class="empty-note">No ${activeFilter} injuries</div>`;
   }
 
-  const scheduleHtml = `<div class="sub-head">Schedule</div>${renderFullSchedule(summary.full_schedule)}`;
-
-  let html = `<div class="team-col-head">${team}</div>`;
-  // Schedule on the left, injuries on the right — the full schedule table
-  // now carries its own ATS/O-U pills (see renderScheduleRow), which made
-  // the last-5-games form strip (cards + separate ATS/O-U pill rows)
-  // redundant, so that's gone; schedule moved to the left as the more
-  // information-dense of the two panes. See .team-sub-grid and the
-  // shortened status badges (statusLabel) this side-by-side layout needed
-  // to fit.
-  html += `
-    <div class="team-sub-grid">
-      <div class="team-sub-pane">${scheduleHtml}</div>
-      <div class="team-sub-pane">${injuriesHtml}</div>
-    </div>`;
-  return html;
+  const scheduleHtml = renderFullSchedule(summary.full_schedule);
+  return { scheduleHtml, injuriesHtml };
 }
+
+function renderTeamCol(team, summary, injuries) {
+  const { scheduleHtml, injuriesHtml } = buildTeamContent(team, summary, injuries);
+  return `
+    <div class="team-col-head">${team}</div>
+    <div class="team-sub-grid">
+      <div class="team-sub-pane"><div class="sub-head">Schedule</div>${scheduleHtml}</div>
+      <div class="team-sub-pane"><div class="sub-head">Injuries</div>${injuriesHtml}</div>
+    </div>`;
 
 // Once the game has a final score, tells which side of each line actually
 // hit: moneylineWinner/spreadCover are 'home'/'away'/'push', totalResult is
@@ -958,6 +954,8 @@ function renderFinalRow(g) {
 }
 
 function renderGameCard(g) {
+  const aw = buildTeamContent(g.away_team, g.away_team_summary, g.away_injuries);
+  const hw = buildTeamContent(g.home_team, g.home_team_summary, g.home_injuries);
   return `
     <div class="game-card">
       <div class="game-head">
@@ -972,6 +970,19 @@ function renderGameCard(g) {
       <div class="game-body">
         <div class="team-col">${renderTeamCol(g.away_team, g.away_team_summary, g.away_injuries)}</div>
         <div class="team-col">${renderTeamCol(g.home_team, g.home_team_summary, g.home_injuries)}</div>
+      </div>
+      <div class="cross-row">
+        <div class="cross-row-inner">
+          <div class="cross-col"><div class="cross-col-head">${g.away_team} Schedule</div>${aw.scheduleHtml}</div>
+          <div class="cross-col"><div class="cross-col-head">${g.home_team} Schedule</div>${hw.scheduleHtml}</div>
+        </div>
+        <details class="cross-injury">
+          <summary>Injuries</summary>
+          <div class="cross-row-inner">
+            <div class="cross-col"><div class="cross-col-head">${g.away_team}</div>${aw.injuriesHtml}</div>
+            <div class="cross-col"><div class="cross-col-head">${g.home_team}</div>${hw.injuriesHtml}</div>
+          </div>
+        </details>
       </div>
     </div>`;
 }
