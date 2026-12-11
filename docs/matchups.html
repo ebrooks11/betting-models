@@ -297,9 +297,11 @@ button { cursor: pointer; }
 .cross-col-head { font-family: var(--font-cond); font-weight: 700; font-size: .78rem; letter-spacing: .04em; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; }
 /* Collapsible injuries */
 details.cross-injury { border-top: 1px solid var(--border); }
-details.cross-injury > summary { padding: 7px 10px; font-family: var(--font-cond); font-weight: 700; font-size: .78rem; letter-spacing: .04em; color: var(--text-muted); text-transform: uppercase; cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; }
-details.cross-injury > summary::after { content: '▸'; font-size: .65rem; color: var(--text-dim); }
-details.cross-injury[open] > summary::after { content: '▾'; }
+details.cross-injury > summary { padding: 10px 10px; font-family: var(--font-cond); font-weight: 700; font-size: .82rem; letter-spacing: .04em; color: var(--text); text-transform: uppercase; cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none; }
+details.cross-injury > summary::marker,
+details.cross-injury > summary::-webkit-details-marker { display: none; }
+details.cross-injury > summary::after { content: '▸ Tap to expand'; font-size: .68rem; color: var(--accent); font-weight: 600; }
+details.cross-injury[open] > summary::after { content: '▾ Collapse'; }
 
 /* Full-season schedule (see renderFullSchedule) — one line per game:
    week/opponent (with the opponent's starting QB in parens), then the
