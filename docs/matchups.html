@@ -287,9 +287,9 @@ button { cursor: pointer; }
    second line on its own (flex-wrap) if a long QB name or team code
    doesn't fit, rather than always reserving a fixed second line's height
    for every row. */
-.team-sub-grid { display: grid; grid-template-columns: 210px 1fr; gap: 0 14px; margin-top: 2px; }
+.team-sub-grid { display: flex; flex-direction: column; gap: 0; margin-top: 2px; }
 .team-sub-pane { min-width: 0; }
-.team-sub-pane + .team-sub-pane { border-left: 1px solid var(--border); }
+.team-sub-pane + .team-sub-pane { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
 
 /* Mobile cross-team rows — two equal cols, one per team (hidden on desktop) */
 .cross-row { display: none; }
