@@ -114,7 +114,7 @@ button { font-family: inherit; cursor: pointer; }
   line-height: 1;
 }
 .theme-toggle:hover { color: var(--text); border-color: var(--border-hi); }
-.nav-link {
+.nav-select {
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--r);
@@ -122,9 +122,10 @@ button { font-family: inherit; cursor: pointer; }
   font-size: .75rem;
   padding: 4px 10px;
   line-height: 1;
-  text-decoration: none;
+  cursor: pointer;
 }
-.nav-link:hover { color: var(--text); border-color: var(--border-hi); }
+.nav-select:hover { color: var(--text); border-color: var(--border-hi); }
+.nav-select:focus { outline: none; border-color: var(--accent); }
 
 /* ── Controls ──────────────────────────────────────────────── */
 .controls {
@@ -339,12 +340,15 @@ button { font-family: inherit; cursor: pointer; }
       <div class="site-title">NFL <span>MODEL</span> · Season Rollup</div>
     </div>
     <div class="header-right">
-      <a class="nav-link" href="index.html">← Week View</a>
-      <a class="nav-link" href="explore.html">Explorer</a>
-      <a class="nav-link" href="players.html">Player Explorer</a>
-      <a class="nav-link" href="coordinators.html">Coordinators</a>
-      <a class="nav-link" href="matchups.html">Matchups</a>
-      <button class="theme-toggle" onclick="toggleTheme()">Toggle theme</button>
+      <select class="nav-select" onchange="if(this.value)location.href=this.value">
+        <option value="">Pages</option>
+        <option value="index.html">Week View</option>
+        <option value="explore.html">Game Explorer</option>
+        <option value="players.html">Player Explorer</option>
+        <option value="coordinators.html">Coordinators</option>
+        <option value="matchups.html">Matchups</option>
+      </select>
+      <button class="theme-toggle" onclick="toggleTheme()">Theme</button>
     </div>
   </header>
 

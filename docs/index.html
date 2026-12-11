@@ -124,11 +124,18 @@ button { font-family: inherit; cursor: pointer; }
 .header-meta {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
   font-size: .75rem;
   color: var(--text-muted);
   font-family: var(--font-mono);
 }
+.nav-select, .theme-toggle {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: var(--r); color: var(--text-muted); font-size: .75rem;
+  padding: 4px 10px; line-height: 1; cursor: pointer; font-family: var(--font-sans);
+}
+.nav-select:hover, .theme-toggle:hover { color: var(--text); border-color: var(--border-hi); }
+.nav-select:focus { outline: none; border-color: var(--accent); }
 .week-label {
   color: var(--text);
   font-weight: 600;
@@ -434,12 +441,15 @@ button { font-family: inherit; cursor: pointer; }
         <span id="week-label" class="week-label"></span>
         <span id="demo-badge" class="demo-badge" style="display:none">Demo</span>
         <span id="generated-at"></span>
-        <a href="season.html" style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r);color:var(--text-muted);font-size:.75rem;padding:4px 10px;line-height:1;text-decoration:none">Season Rollup</a>
-        <a href="explore.html" style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r);color:var(--text-muted);font-size:.75rem;padding:4px 10px;line-height:1;text-decoration:none">Explorer</a>
-        <a href="players.html" style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r);color:var(--text-muted);font-size:.75rem;padding:4px 10px;line-height:1;text-decoration:none">Player Explorer</a>
-        <a href="coordinators.html" style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r);color:var(--text-muted);font-size:.75rem;padding:4px 10px;line-height:1;text-decoration:none">Coordinators</a>
-        <a href="matchups.html" style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r);color:var(--text-muted);font-size:.75rem;padding:4px 10px;line-height:1;text-decoration:none">Matchups</a>
-        <button class="theme-toggle" onclick="toggleTheme()">Toggle theme</button>
+        <select class="nav-select" onchange="if(this.value)location.href=this.value">
+          <option value="">Pages</option>
+          <option value="season.html">Season Rollup</option>
+          <option value="explore.html">Game Explorer</option>
+          <option value="players.html">Player Explorer</option>
+          <option value="coordinators.html">Coordinators</option>
+          <option value="matchups.html">Matchups</option>
+        </select>
+        <button class="theme-toggle" onclick="toggleTheme()">Theme</button>
       </div>
     </div>
   </header>

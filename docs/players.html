@@ -68,12 +68,13 @@ button { cursor: pointer; }
 }
 .site-title span { color: var(--accent); }
 .header-right { display: flex; align-items: center; gap: 8px; }
-.nav-link, .theme-toggle {
+.nav-select, .theme-toggle {
   background: var(--surface-2); border: 1px solid var(--border);
   border-radius: var(--r); color: var(--text-muted); font-size: .72rem;
-  padding: 4px 10px; line-height: 1; text-decoration: none; display: inline-block;
+  padding: 4px 10px; line-height: 1; cursor: pointer;
 }
-.nav-link:hover, .theme-toggle:hover { color: var(--text); border-color: var(--border-hi); }
+.nav-select:hover, .theme-toggle:hover { color: var(--text); border-color: var(--border-hi); }
+.nav-select:focus { outline: none; border-color: var(--accent); }
 
 /* ── Position tabs ──────────────────────────────────────────── */
 .pos-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
@@ -191,12 +192,15 @@ tbody td.left { text-align: left; }
   <header class="site-header">
     <div class="site-title">NFL <span>MODEL</span> · Player Explorer</div>
     <div class="header-right">
-      <a class="nav-link" href="index.html">← Week View</a>
-      <a class="nav-link" href="season.html">Season Rollup</a>
-      <a class="nav-link" href="explore.html">Game Explorer</a>
-      <a class="nav-link" href="coordinators.html">Coordinators</a>
-      <a class="nav-link" href="matchups.html">Matchups</a>
-      <button class="theme-toggle" onclick="toggleTheme()">Toggle theme</button>
+      <select class="nav-select" onchange="if(this.value)location.href=this.value">
+        <option value="">Pages</option>
+        <option value="index.html">Week View</option>
+        <option value="season.html">Season Rollup</option>
+        <option value="explore.html">Game Explorer</option>
+        <option value="coordinators.html">Coordinators</option>
+        <option value="matchups.html">Matchups</option>
+      </select>
+      <button class="theme-toggle" onclick="toggleTheme()">Theme</button>
     </div>
   </header>
 

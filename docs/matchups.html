@@ -49,12 +49,12 @@
 /* ── Reset ──────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { font-size: 14px; }
-body { font-family: var(--font-sans); background: var(--bg); color: var(--text); min-height: 100vh; }
+body { font-family: var(--font-sans); background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
 button, input, select { font-family: inherit; }
 button { cursor: pointer; }
 
 /* ── Page shell ─────────────────────────────────────────────── */
-.page { max-width: 1400px; margin: 0 auto; padding: 22px 20px 60px; }
+.page { max-width: 1400px; margin: 0 auto; padding: 16px 12px 60px; }
 
 /* ── Header ─────────────────────────────────────────────────── */
 .site-header {
@@ -68,12 +68,13 @@ button { cursor: pointer; }
 }
 .site-title span { color: var(--accent); }
 .header-right { display: flex; align-items: center; gap: 8px; }
-.nav-link, .theme-toggle {
+.nav-select, .theme-toggle {
   background: var(--surface-2); border: 1px solid var(--border);
   border-radius: var(--r); color: var(--text-muted); font-size: .72rem;
-  padding: 4px 10px; line-height: 1; text-decoration: none; display: inline-block;
+  padding: 4px 10px; line-height: 1; cursor: pointer;
 }
-.nav-link:hover, .theme-toggle:hover { color: var(--text); border-color: var(--border-hi); }
+.nav-select:hover, .theme-toggle:hover { color: var(--text); border-color: var(--border-hi); }
+.nav-select:focus { outline: none; border-color: var(--accent); }
 
 /* ── Week picker ────────────────────────────────────────────── */
 .week-select-wrap { margin-bottom: 18px; }
@@ -183,10 +184,17 @@ button { cursor: pointer; }
 .healthy-note { font-size: .62rem; font-weight: 600; color: var(--text-dim); }
 
 @media (max-width: 600px) {
+  .page { padding-left: 10px; padding-right: 10px; }
+  .game-head, .lines-row, .final-row, .line-movement, .no-lines { padding-left: 10px; padding-right: 10px; }
+  .compare-wrap { padding-left: 10px; padding-right: 10px; }
+  .team-col { padding: 8px 10px; }
   .game-body { grid-template-columns: 1fr; }
   .team-col + .team-col { border-left: none; border-top: 1px solid var(--border); }
   .team-sub-grid { grid-template-columns: 1fr; }
   .lines-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .compare-table { font-size: .68rem; }
+  .compare-table th, .compare-table td { padding: 3px 6px; }
+  .compare-table th.compare-label-cell, .compare-table td.compare-label-cell { min-width: 70px; padding-right: 8px; }
 }
 
 .staff-table th, .staff-table td { text-align: left; }
@@ -311,12 +319,15 @@ button { cursor: pointer; }
   <header class="site-header">
     <div class="site-title">NFL <span>MODEL</span> · Matchups</div>
     <div class="header-right">
-      <a class="nav-link" href="index.html">← Week View</a>
-      <a class="nav-link" href="season.html">Season Rollup</a>
-      <a class="nav-link" href="explore.html">Game Explorer</a>
-      <a class="nav-link" href="players.html">Player Explorer</a>
-      <a class="nav-link" href="coordinators.html">Coordinators</a>
-      <button class="theme-toggle" onclick="toggleTheme()">Toggle theme</button>
+      <select class="nav-select" onchange="if(this.value)location.href=this.value">
+        <option value="">Pages</option>
+        <option value="index.html">Week View</option>
+        <option value="season.html">Season Rollup</option>
+        <option value="explore.html">Game Explorer</option>
+        <option value="players.html">Player Explorer</option>
+        <option value="coordinators.html">Coordinators</option>
+      </select>
+      <button class="theme-toggle" onclick="toggleTheme()">Theme</button>
     </div>
   </header>
 
