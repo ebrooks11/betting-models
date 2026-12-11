@@ -703,26 +703,14 @@ def _team_summary_before_week(team_games: pd.DataFrame, season: int, week: int) 
         losses = int((g["points_scored"] < g["points_allowed"]).sum())
         out[team] = {
             "games_played": int(len(g)),
-            # Season record as of this week (games strictly before it, same
-            # cutoff as every other stat here) — shown next to the team's
-            # name on the compare table per the project owner's request.
-            # Ties aren't broken out as their own field since team_games.parquet
-            # effectively never has them in the modern NFL; len(g) - wins -
-            # losses covers the rare case without a dedicated column.
             "wins": wins,
             "losses": losses,
             "ties": int(len(g)) - wins - losses,
-            # point_differential/points_per_game are team-level (they
-            # include defensive/special-teams scoring via points_scored/
-            # points_allowed) — kept here as general-purpose facts for
-            # anything else that wants them, but NOT shown on the matchups
-            # page's compare table, which is offense-only throughout (see
-            # offensive_points_per_game below and build_team_games_table.py's
-            # "Offensive points" docstring section for why).
             "point_differential": _round((g["points_scored"] - g["points_allowed"]).mean(), 1),
             "points_per_game": _round(g["points_scored"].mean(), 1),
             "offensive_points_per_game": _round(g["offensive_points"].mean(), 1),
             "epa_per_play": _round(g["epa_per_play"].mean()),
+            "def_epa_per_play": _round(g["def_epa_per_play"].mean()) if "def_epa_per_play" in g.columns else None,
             "success_rate": _round(g["success_rate"].mean()),
             "early_down_success_rate": _round(g["early_down_success_rate"].mean()),
         }
@@ -1124,7 +1112,7 @@ def _team_summary_entry(team, summaries, coordinators, starting_qbs, win_totals,
     entry = dict(summaries.get(team, {
         "games_played": 0, "wins": 0, "losses": 0, "ties": 0,
         "point_differential": None, "points_per_game": None,
-        "offensive_points_per_game": None, "epa_per_play": None,
+        "offensive_points_per_game": None, "epa_per_play": None, "def_epa_per_play": None,
         "success_rate": None, "early_down_success_rate": None,
     }))
     entry.update(coordinators.get(team, {f: None for f in _COORD_FIELDS} | {f"{f}_as_of": None for f in _COORD_FIELDS}))

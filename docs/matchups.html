@@ -607,6 +607,7 @@ const COMPARE_METRICS = [
   { key: 'power_win_pct', label: 'Power Record', fmt: (v, row) => row.power_wins_full != null ? `${row.power_wins_full}-${row.power_losses_full}` : '—' },
   { key: 'success_rate', label: 'Success Rate', fmt: v => v != null ? (v * 100).toFixed(0) + '%' : '—' },
   { key: 'epa_per_play', label: 'EPA/Play', fmt: v => fmtStat(v, 2) },
+  { key: 'def_epa_per_play', label: 'Def EPA/Play', fmt: v => fmtStat(v, 2), lowerIsBetter: true },
   { key: 'early_down_success_rate', label: 'Early Down Success', fmt: v => v != null ? (v * 100).toFixed(0) + '%' : '—' },
   { key: 'offensive_points_per_game', label: 'Off. PPG', fmt: v => v != null ? v.toFixed(1) : '—' },
 ];
@@ -660,8 +661,8 @@ function renderCompareTable(g) {
 
   const rows = COMPARE_METRICS.map(m => {
     const awayVal = aw[m.key], homeVal = hw[m.key];
-    const awayBetter = awayVal != null && homeVal != null && awayVal > homeVal;
-    const homeBetter = homeVal != null && awayVal != null && homeVal > awayVal;
+    const awayBetter = awayVal != null && homeVal != null && (m.lowerIsBetter ? awayVal < homeVal : awayVal > homeVal);
+    const homeBetter = homeVal != null && awayVal != null && (m.lowerIsBetter ? homeVal < awayVal : homeVal > awayVal);
     return `
       <tr>
         <td class="compare-label-cell">${m.label}</td>

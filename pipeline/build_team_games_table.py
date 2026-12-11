@@ -327,6 +327,15 @@ efficiency AS (
       AND two_point_attempt = 0 AND qb_kneel = 0 AND qb_spike = 0
     GROUP BY game_id, posteam
 ),
+def_efficiency AS (
+    SELECT
+        game_id, defteam AS team,
+        AVG(epa) AS def_epa_per_play
+    FROM read_parquet('{pbp_path}')
+    WHERE season_type = 'REG' AND (rush_attempt = 1 OR pass_attempt = 1)
+      AND two_point_attempt = 0 AND qb_kneel = 0 AND qb_spike = 0
+    GROUP BY game_id, defteam
+),
 scoring AS (
     -- Offensive points only: touchdowns via pass_touchdown/rush_touchdown
     -- (these two flags are never set on an interception/fumble/kick/punt
@@ -439,6 +448,7 @@ SELECT
     pr.passes_neutral / NULLIF(pr.rushes_neutral + pr.passes_neutral, 0) AS pass_rate_neutral_game_script,
 
     ef.epa_per_play,
+    def_ef.def_epa_per_play,
     ef.success_rate,
     ef.early_down_success_rate,
     sc.offensive_points,
@@ -478,6 +488,7 @@ LEFT JOIN hc ON tg.team = hc.team AND tg.season = hc.season
 LEFT JOIN dc ON tg.team = dc.team AND tg.season = dc.season
 LEFT JOIN play_rates pr ON tg.game_id = pr.game_id AND tg.team = pr.team
 LEFT JOIN efficiency ef ON tg.game_id = ef.game_id AND tg.team = ef.team
+LEFT JOIN def_efficiency def_ef ON tg.game_id = def_ef.game_id AND tg.team = def_ef.team
 LEFT JOIN scoring sc ON tg.game_id = sc.game_id AND tg.team = sc.team
 LEFT JOIN qb_attempts qba ON tg.game_id = qba.game_id AND tg.team = qba.team
 LEFT JOIN ngs_rush ngs ON tg.season = ngs.season AND tg.week = ngs.week AND tg.team = ngs.team
