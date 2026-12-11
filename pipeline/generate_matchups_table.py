@@ -949,10 +949,15 @@ def _team_game_log(schedules_all: pd.DataFrame) -> pd.DataFrame:
 
     home = df.rename(columns={"home_team": "team", "away_team": "opponent", "home_score": "team_score", "away_score": "opp_score"})
     home["home_away"] = "home"
+    # team_spread: sportsbook line from this team's perspective (negative = favored).
+    # spread_line is nflverse's HOME expected margin, so home team's spread = -spread_line.
+    home["team_spread"] = -df["spread_line"]
     away = df.rename(columns={"away_team": "team", "home_team": "opponent", "away_score": "team_score", "home_score": "opp_score"})
     away["home_away"] = "away"
+    # Away team's spread = +spread_line (they're the dog when spread_line > 0).
+    away["team_spread"] = df["spread_line"].values
 
-    cols = ["season", "week", "team", "opponent", "team_score", "opp_score", "home_away", "_cover_side", "_total_result"]
+    cols = ["season", "week", "team", "opponent", "team_score", "opp_score", "home_away", "_cover_side", "_total_result", "team_spread"]
     log = pd.concat([home[cols], away[cols]], ignore_index=True)
     log["result"] = "T"
     log.loc[log.team_score > log.opp_score, "result"] = "W"
@@ -984,6 +989,7 @@ def _recent_games_before_week(log: pd.DataFrame, season: int, week: int, team: s
             "season": int(r.season), "week": int(r.week), "opponent": r.opponent,
             "home_away": r.home_away, "team_score": int(r.team_score), "opp_score": int(r.opp_score),
             "result": r.result, "covered": _clean(r.covered), "total_result": _clean(r.total_result),
+            "team_spread": _clean(r.team_spread),
         }
         for r in g.itertuples()
     ]
