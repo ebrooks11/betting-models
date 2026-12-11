@@ -623,7 +623,7 @@ function situationFlags(summary, isHome, lines) {
     // ATS margin = raw margin + team_spread (a -7 favorite winning by 10 = +3 ATS).
     const ats = last.team_spread != null ? margin + last.team_spread : margin;
     const threshold = last.team_spread != null ? 10 : 13;
-    if (last.result === 'L' && ats <= -threshold) flags.push({ label: `Big loss (${Math.abs(margin)})` });
+    if (last.result === 'L') flags.push({ label: ats <= -threshold ? `Big loss (${Math.abs(margin)})` : 'Off a loss' });
     if (last.result === 'W' && ats >= threshold)  flags.push({ label: `Big win (${margin})`, bad: true });
   }
   if (isHome && lines && lines.home_spread > 0) flags.push({ label: 'Home dog' });
