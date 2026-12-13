@@ -190,6 +190,7 @@ button { cursor: pointer; }
 }
 .sit-flag.sit-bad { background: var(--bad-dim); color: var(--bad); }
 .healthy-note { font-size: .62rem; font-weight: 600; color: var(--text-dim); }
+.cross-row { display: none; }
 
 @media (max-width: 600px) {
   .page { padding-left: 10px; padding-right: 10px; }
@@ -290,7 +291,6 @@ button { cursor: pointer; }
 .team-sub-pane + .team-sub-pane { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
 
 /* Mobile cross-team rows — two equal cols, one per team (hidden on desktop) */
-.cross-row { display: none; }
 .cross-row-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--border); }
 .cross-col { padding: 8px 10px; min-width: 0; }
 .cross-col + .cross-col { border-left: 1px solid var(--border); }
