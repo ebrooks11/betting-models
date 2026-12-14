@@ -1,0 +1,429 @@
+<title>NFL Power Standings</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="NFL team power standings ranked by power record (ATS-adjusted wins and losses). Shows each team's actual win-loss record, power record, power win percentage, offensive EPA per play, defensive EPA per play, and points per game for the current season. Sometimes called analytics standings or efficiency rankings.">
+<style>
+/* ── Tokens — matches site palette ───────────────────── */
+:root {
+  --bg:         #f0f2f7;
+  --surface:    #ffffff;
+  --surface-2:  #f5f7fc;
+  --surface-3:  #eaecf4;
+  --border:     #d8dce8;
+  --border-hi:  #b8c0d4;
+  --text:       #1a2035;
+  --text-muted: #5a6480;
+  --text-dim:   #9aa0b4;
+  --accent:     #d4890a;
+  --accent-dim: rgba(212,137,10,.1);
+  --good:       #1e9e6e;
+  --good-dim:   rgba(30,158,110,.12);
+  --bad:        #cc3a3a;
+  --bad-dim:    rgba(204,58,58,.10);
+  --neutral:    #7080a0;
+  --font-mono:  "JetBrains Mono","Fira Code","Cascadia Code",ui-monospace,monospace;
+  --font-sans:  -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --font-cond:  "Arial Narrow","Helvetica Neue",Arial,sans-serif;
+  --r:          5px;
+  --r-lg:       9px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:#0d1117; --surface:#161b22; --surface-2:#1e242e; --surface-3:#252c38;
+    --border:#2a3140; --border-hi:#3a4458; --text:#e2e8f4; --text-muted:#6b7a99;
+    --text-dim:#4a5568; --accent:#f0a500; --accent-dim:rgba(240,165,0,.12);
+    --good:#3fb68a; --good-dim:rgba(63,182,138,.15);
+    --bad:#e05656; --bad-dim:rgba(224,86,86,.13); --neutral:#5a7099;
+  }
+}
+:root[data-theme="dark"] {
+  --bg:#0d1117; --surface:#161b22; --surface-2:#1e242e; --surface-3:#252c38;
+  --border:#2a3140; --border-hi:#3a4458; --text:#e2e8f4; --text-muted:#6b7a99;
+  --text-dim:#4a5568; --accent:#f0a500; --accent-dim:rgba(240,165,0,.12);
+  --good:#3fb68a; --good-dim:rgba(63,182,138,.15);
+  --bad:#e05656; --bad-dim:rgba(224,86,86,.13); --neutral:#5a7099;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body {
+  font-family: var(--font-sans);
+  background: var(--bg); color: var(--text);
+  min-height: 100vh; overflow-x: hidden;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0;
+}
+button, input, select { font-family: inherit; }
+button { cursor: pointer; }
+
+.page { max-width: 1100px; margin: 0 auto; padding: 16px 0 60px; }
+
+/* ── Header ───────────────────────────────────────────── */
+.site-header {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 16px; margin-bottom: 18px; padding-bottom: 16px;
+  border-bottom: 1px solid var(--border); flex-wrap: wrap;
+}
+.site-title {
+  font-family: var(--font-cond); font-size: 1.25rem; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--text);
+}
+.site-title span { color: var(--accent); }
+.header-right { display: flex; align-items: center; gap: 8px; }
+.nav-select, .theme-toggle {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: var(--r); color: var(--text-muted); font-size: .72rem;
+  padding: 4px 10px; line-height: 1; cursor: pointer;
+}
+.nav-select:hover, .theme-toggle:hover { color: var(--text); border-color: var(--border-hi); }
+.nav-select:focus, .nav-select:focus-visible { outline: none; border-color: var(--accent); }
+
+/* ── Page intro ───────────────────────────────────────── */
+.page-intro {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
+}
+.page-heading {
+  font-family: var(--font-cond); font-size: 1.05rem; font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted);
+}
+.week-badge {
+  font-family: var(--font-mono); font-size: .68rem; color: var(--accent);
+  background: var(--accent-dim); border-radius: var(--r); padding: 2px 8px;
+  font-weight: 700; letter-spacing: .04em;
+}
+
+/* ── Sort chips ───────────────────────────────────────── */
+.sort-row {
+  display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap;
+}
+.sort-chip {
+  font-family: var(--font-cond); font-size: .72rem; font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase;
+  padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text-muted); cursor: pointer;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.sort-chip:hover { border-color: var(--border-hi); color: var(--text); }
+.sort-chip.active {
+  background: var(--accent-dim); border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ── Table ────────────────────────────────────────────── */
+.table-wrap { overflow-x: auto; border-radius: var(--r-lg); border: 1px solid var(--border); }
+table {
+  width: 100%; border-collapse: collapse; background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+thead th {
+  background: var(--surface-2);
+  font-family: var(--font-cond); font-size: .72rem; font-weight: 700;
+  letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted);
+  padding: 9px 12px; text-align: right; white-space: nowrap;
+  border-bottom: 1px solid var(--border); cursor: pointer;
+  user-select: none;
+}
+thead th:first-child { text-align: left; min-width: 36px; }
+thead th:nth-child(2) { text-align: left; min-width: 56px; }
+thead th.sorted { color: var(--accent); }
+thead th .sort-arrow { font-size: .6rem; margin-left: 3px; opacity: .7; }
+
+tbody tr { border-bottom: 1px solid var(--border); }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--surface-2); }
+
+td {
+  padding: 9px 12px; text-align: right; font-size: .82rem; color: var(--text);
+  white-space: nowrap;
+}
+td:first-child { text-align: center; color: var(--text-dim); font-size: .72rem; font-weight: 700; min-width: 36px; }
+td:nth-child(2) { text-align: left; }
+
+/* Team cell */
+.team-cell { display: flex; align-items: center; gap: 8px; }
+.team-abbr {
+  font-family: var(--font-cond); font-size: .95rem; font-weight: 700;
+  letter-spacing: .03em; color: var(--text);
+}
+.team-coach {
+  font-size: .68rem; color: var(--text-dim); white-space: nowrap;
+}
+
+/* Power record cell */
+.power-rec { font-weight: 700; font-family: var(--font-mono); font-size: .82rem; }
+
+/* Win % bar */
+.pct-cell { min-width: 90px; }
+.pct-bar-wrap { display: flex; align-items: center; gap: 7px; }
+.pct-bar-track {
+  flex: 1; height: 5px; background: var(--surface-3); border-radius: 3px; overflow: hidden;
+}
+.pct-bar-fill { height: 100%; border-radius: 3px; }
+.pct-label { font-family: var(--font-mono); font-size: .78rem; min-width: 36px; text-align: right; }
+
+/* EPA cells */
+.epa-pos { color: var(--good); font-weight: 600; }
+.epa-neg { color: var(--bad); }
+.epa-neutral { color: var(--text-muted); }
+
+/* Actual record faint */
+.actual-rec { color: var(--text-muted); font-family: var(--font-mono); font-size: .78rem; }
+
+/* Divider rows for top/middle/bottom thirds */
+.tier-label td {
+  background: var(--surface-3); color: var(--text-dim);
+  font-family: var(--font-cond); font-size: .68rem; font-weight: 700;
+  letter-spacing: .07em; text-transform: uppercase; padding: 4px 12px;
+  text-align: left; border-bottom: 1px solid var(--border);
+}
+
+/* Legend / footnote */
+.footnote {
+  margin-top: 14px; font-size: .68rem; color: var(--text-dim); line-height: 1.6;
+}
+.footnote strong { color: var(--text-muted); }
+
+/* Loading / error */
+.state-msg {
+  text-align: center; padding: 48px 16px;
+  font-family: var(--font-cond); font-size: 1rem;
+  letter-spacing: .04em; color: var(--text-muted);
+}
+</style>
+
+<div class="page">
+  <header class="site-header">
+    <div class="site-title">NFL <span>MODEL</span> · Standings</div>
+    <div class="header-right">
+      <select class="nav-select" onchange="if(this.value)location.href=this.value">
+        <option value="">Pages</option>
+        <option value="index.html">Week View</option>
+        <option value="standings.html" selected>Power Standings</option>
+        <option value="season.html">Season Rollup</option>
+        <option value="explore.html">Game Explorer</option>
+        <option value="players.html">Player Explorer</option>
+        <option value="coordinators.html">Coordinators</option>
+      </select>
+      <button class="theme-toggle" onclick="toggleTheme()">Theme</button>
+    </div>
+  </header>
+
+  <div class="page-intro">
+    <div class="page-heading">Power Standings</div>
+    <div class="week-badge" id="week-badge">Week —</div>
+  </div>
+
+  <div class="sort-row" id="sort-row">
+    <button class="sort-chip active" data-col="power_win_pct">Power %</button>
+    <button class="sort-chip" data-col="wins">Actual W</button>
+    <button class="sort-chip" data-col="epa_per_play">Off EPA</button>
+    <button class="sort-chip" data-col="def_epa_per_play" data-asc="true">Def EPA</button>
+    <button class="sort-chip" data-col="points_per_game">Pts/G</button>
+  </div>
+
+  <div class="table-wrap">
+    <table id="standings-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Team</th>
+          <th class="sorted" id="th-power_win_pct">Power Rec <span class="sort-arrow">↓</span></th>
+          <th id="th-power_win_pct_bar">Power %</th>
+          <th id="th-wins">Actual</th>
+          <th id="th-epa_per_play">Off EPA/Play</th>
+          <th id="th-def_epa_per_play">Def EPA/Play</th>
+          <th id="th-points_per_game">Pts/G</th>
+        </tr>
+      </thead>
+      <tbody id="standings-body">
+        <tr><td colspan="8" class="state-msg">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footnote">
+    <strong>Power record</strong> counts a win when a team finishes with a positive point differential compared to the median team performance that week.
+    <strong>Off / Def EPA/Play</strong> = expected points added per play, offense and defense.
+    Lower Def EPA is better. Data via nflverse.
+  </div>
+</div>
+
+<script>
+(function () {
+  /* ── Theme ── */
+  const saved = (() => { try { return localStorage.getItem('nfl-theme'); } catch { return null; } })();
+  if (saved) document.documentElement.setAttribute('data-theme', saved);
+  window.toggleTheme = () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('nfl-theme', next); } catch {}
+  };
+
+  /* ── State ── */
+  let sortCol = 'power_win_pct';
+  let sortAsc = false;
+  let teams = [];
+
+  /* ── Load data ── */
+  fetch('data/matchups.json')
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('week-badge').textContent =
+        `Thru Week ${data.current_week - 1}`;
+
+      /* Collect latest summary per team across all weeks */
+      const map = {};
+      const games = data.games_by_week;
+      const weeks = Object.keys(games).map(Number).sort((a, b) => a - b);
+      for (const wk of weeks) {
+        for (const g of games[String(wk)]) {
+          for (const side of ['away', 'home']) {
+            const t = g[`${side}_team`];
+            const s = g[`${side}_team_summary`];
+            if (s && (s.games_played || 0) > 0) map[t] = { team: t, ...s };
+          }
+        }
+      }
+      teams = Object.values(map);
+      render();
+    })
+    .catch(() => {
+      document.getElementById('standings-body').innerHTML =
+        '<tr><td colspan="8" class="state-msg">Could not load standings.</td></tr>';
+    });
+
+  /* ── Sort chips ── */
+  document.getElementById('sort-row').addEventListener('click', e => {
+    const chip = e.target.closest('.sort-chip');
+    if (!chip) return;
+    const col = chip.dataset.col;
+    const preferAsc = chip.dataset.asc === 'true';
+    if (sortCol === col) {
+      sortAsc = !sortAsc;
+    } else {
+      sortCol = col;
+      sortAsc = preferAsc;
+    }
+    document.querySelectorAll('.sort-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    render();
+  });
+
+  /* ── Header click sort ── */
+  document.querySelectorAll('thead th[id^="th-"]').forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.id.replace('th-', '');
+      if (col === 'power_win_pct_bar') return;
+      const preferAsc = col === 'def_epa_per_play';
+      sortCol = col === 'power_win_pct_bar' ? 'power_win_pct' : col;
+      sortAsc = sortCol === sortCol && sortAsc ? !sortAsc : preferAsc;
+      // sync chip
+      document.querySelectorAll('.sort-chip').forEach(c => {
+        c.classList.toggle('active', c.dataset.col === sortCol);
+      });
+      render();
+    });
+  });
+
+  /* ── Helpers ── */
+  const fmtRec = (w, l) => `${w ?? 0}–${l ?? 0}`;
+  const fmtEpa = v => v == null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(3);
+  const epaClass = (v, lower) => {
+    if (v == null) return '';
+    const good = lower ? v < 0 : v > 0;
+    const bad  = lower ? v > 0 : v < 0;
+    return good ? 'epa-pos' : bad ? 'epa-neg' : 'epa-neutral';
+  };
+
+  function sortedTeams() {
+    return [...teams].sort((a, b) => {
+      let av = a[sortCol] ?? (sortAsc ? Infinity : -Infinity);
+      let bv = b[sortCol] ?? (sortAsc ? Infinity : -Infinity);
+      /* Tiebreak power_win_pct by power_wins */
+      if (sortCol === 'power_win_pct') {
+        const diff = bv - av;
+        if (Math.abs(diff) < 1e-9) return (b.power_wins ?? 0) - (a.power_wins ?? 0);
+        return sortAsc ? av - bv : bv - av;
+      }
+      /* Tiebreak wins by win % */
+      if (sortCol === 'wins') {
+        const diff = bv - av;
+        if (Math.abs(diff) < 1e-9) return (b.power_win_pct ?? 0) - (a.power_win_pct ?? 0);
+        return sortAsc ? av - bv : bv - av;
+      }
+      return sortAsc ? av - bv : bv - av;
+    });
+  }
+
+  /* ── Render ── */
+  function render() {
+    const sorted = sortedTeams();
+    const n = sorted.length;
+
+    /* Update header sort indicators */
+    document.querySelectorAll('thead th').forEach(th => {
+      th.classList.remove('sorted');
+      const arrow = th.querySelector('.sort-arrow');
+      if (arrow) arrow.remove();
+    });
+    const activeTh = document.getElementById(`th-${sortCol}`) ||
+                     document.getElementById('th-power_win_pct');
+    if (activeTh) {
+      activeTh.classList.add('sorted');
+      const arrow = document.createElement('span');
+      arrow.className = 'sort-arrow';
+      arrow.textContent = sortAsc ? '↑' : '↓';
+      activeTh.appendChild(arrow);
+    }
+
+    /* Determine tier boundaries (top 11, middle 10, bottom 11) */
+    const topCut = Math.ceil(n / 3);
+    const midCut = Math.ceil(2 * n / 3);
+
+    const rows = [];
+    sorted.forEach((t, idx) => {
+      /* Tier dividers only when sorting by power % */
+      if (sortCol === 'power_win_pct') {
+        if (idx === 0) rows.push(tierRow('Contenders'));
+        else if (idx === topCut) rows.push(tierRow('Middle of the Pack'));
+        else if (idx === midCut) rows.push(tierRow('Bottom Third'));
+      }
+
+      const pct = t.power_win_pct ?? 0;
+      const pctPct = Math.round(pct * 100);
+      const barColor = pct >= .6 ? 'var(--good)' : pct >= .4 ? 'var(--accent)' : 'var(--bad)';
+
+      rows.push(`<tr>
+        <td>${idx + 1}</td>
+        <td>
+          <div class="team-cell">
+            <span class="team-abbr">${t.team}</span>
+            <span class="team-coach">${t.hc_name ? t.hc_name.split(' ').pop() : ''}</span>
+          </div>
+        </td>
+        <td><span class="power-rec">${fmtRec(t.power_wins, t.power_losses)}</span></td>
+        <td class="pct-cell">
+          <div class="pct-bar-wrap">
+            <div class="pct-bar-track">
+              <div class="pct-bar-fill" style="width:${pctPct}%;background:${barColor}"></div>
+            </div>
+            <span class="pct-label">${pctPct}%</span>
+          </div>
+        </td>
+        <td><span class="actual-rec">${fmtRec(t.wins, t.losses)}</span></td>
+        <td><span class="${epaClass(t.epa_per_play, false)}">${fmtEpa(t.epa_per_play)}</span></td>
+        <td><span class="${epaClass(t.def_epa_per_play, true)}">${fmtEpa(t.def_epa_per_play)}</span></td>
+        <td>${t.points_per_game != null ? t.points_per_game.toFixed(1) : '—'}</td>
+      </tr>`);
+    });
+
+    document.getElementById('standings-body').innerHTML = rows.join('');
+  }
+
+  function tierRow(label) {
+    return `<tr class="tier-label"><td colspan="8">${label}</td></tr>`;
+  }
+})();
+</script>
