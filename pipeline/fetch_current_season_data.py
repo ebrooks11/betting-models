@@ -163,10 +163,16 @@ def _scrape_win_totals(season: int) -> pd.DataFrame:
     # Preseason win totals are published before the season starts and
     # never change — only needs fetching once per season, but no harm in
     # re-fetching it weekly along with everything else here.
-    session = requests.Session()
-    session.headers.update({"User-Agent": "Mozilla/5.0 (research scraper)"})
-    rows = scrape_season(season, session)
-    return pd.DataFrame(rows)
+    # Returns empty DataFrame on any network/HTTP error so a transient
+    # source outage doesn't abort the whole weekly refresh.
+    try:
+        session = requests.Session()
+        session.headers.update({"User-Agent": "Mozilla/5.0 (research scraper)"})
+        rows = scrape_season(season, session)
+        return pd.DataFrame(rows)
+    except Exception as exc:
+        print(f"  win totals: scrape failed ({exc}) — leaving existing data as-is")
+        return pd.DataFrame()
 
 
 def _splice(existing_path: Path, fresh: pd.DataFrame, season: int, sort_cols: list) -> pd.DataFrame:
