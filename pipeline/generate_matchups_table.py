@@ -695,6 +695,15 @@ def _team_injuries(df, season, week, team, snap_shares, week1_starters, player_i
     return players
 
 
+def _injuries_updated(df, season, week, away, home):
+    """Return the latest updated_et across both teams for a game, as a string."""
+    rows = df[(df.season == season) & (df.week == week) & (df.team.isin([away, home]))]
+    if rows.empty or "updated_et" not in rows.columns:
+        return None
+    latest = rows["updated_et"].dropna().max()
+    return str(latest) if pd.notna(latest) else None
+
+
 def _team_summary_before_week(team_games: pd.DataFrame, season: int, week: int) -> dict:
     season_df = team_games[(team_games.season == season) & (team_games.week < week)]
     out = {}
@@ -1228,6 +1237,7 @@ def build():
                 "home_team_summary": _team_summary_entry(home, summaries, coordinators, starting_qbs, win_totals, roster_ratings, roster_ratings_healthy, ol_ratings, dl_ratings, qb_ratings, week, recent_games, full_schedules, rest_days_lookup, power_records),
                 "away_injuries": _team_injuries(inj, season, week, away, snap_shares, week1_starters, player_ids, madden_ratings, injury_replacements),
                 "home_injuries": _team_injuries(inj, season, week, home, snap_shares, week1_starters, player_ids, madden_ratings, injury_replacements),
+                "injuries_updated": _injuries_updated(inj, season, week, away, home),
             })
         games_by_week[str(week)] = week_games
 

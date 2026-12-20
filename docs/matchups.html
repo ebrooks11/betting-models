@@ -307,6 +307,8 @@ details[open] > summary .game-chevron { transform: rotate(90deg); }
 .cross-col { padding: 8px 10px; min-width: 0; }
 .cross-col + .cross-col { border-left: 1px solid var(--border); }
 .cross-col-head { font-family: var(--font-cond); font-weight: 700; font-size: .78rem; letter-spacing: .04em; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; }
+.inj-updated { font-family: var(--font-mono); font-size: .62rem; font-weight: 400; color: var(--text-dim); text-transform: none; letter-spacing: 0; margin-left: 6px; }
+.inj-updated.stale { color: var(--accent); }
 /* Collapsible injuries */
 details.cross-injury { border-top: 1px solid var(--border); }
 details.cross-injury > summary { padding: 10px 10px; font-family: var(--font-cond); font-weight: 700; font-size: .82rem; letter-spacing: .04em; color: var(--text); text-transform: uppercase; cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none; }
@@ -441,6 +443,31 @@ const STATUS_LABEL = {
   'Inactive (healthy/other)': 'Inactive',
 };
 function statusLabel(status) { return STATUS_LABEL[status] || status; }
+
+// Converts an injuries_updated timestamp string (e.g. "2026-12-17 7:09 PM")
+// to a short relative label. Returns {label, stale} where stale=true when
+// data is more than 24 hours old.
+function fmtInjuryAge(ts) {
+  if (!ts) return null;
+  const d = new Date(ts);
+  if (isNaN(d)) return null;
+  const now = new Date();
+  const diffMs = now - d;
+  const diffH = diffMs / 36e5;
+  const stale = diffH > 24;
+  if (diffH < 1) {
+    const m = Math.round(diffH * 60);
+    return { label: `Updated ${m}m ago`, stale };
+  }
+  if (diffH < 48) {
+    const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const h = d.getHours(), ampm = h >= 12 ? 'pm' : 'am';
+    const h12 = ((h % 12) || 12);
+    return { label: `Updated ${days[d.getDay()]} ${h12}${ampm}`, stale };
+  }
+  const daysAgo = Math.round(diffH / 24);
+  return { label: `Updated ${daysAgo}d ago`, stale };
+}
 
 // madden_rating comes from the most recent snapshot in
 // data/madden_ratings.parquet, joined by (team, name) — see
@@ -820,13 +847,15 @@ function buildTeamContent(team, summary, injuries) {
   return { scheduleHtml, injuriesHtml };
 }
 
-function renderTeamCol(team, summary, injuries) {
+function renderTeamCol(team, summary, injuries, injUpdated) {
   const { scheduleHtml, injuriesHtml } = buildTeamContent(team, summary, injuries);
+  const age = fmtInjuryAge(injUpdated);
+  const ageHtml = age ? `<span class="inj-updated${age.stale ? ' stale' : ''}">${age.label}</span>` : '';
   return `
     <div class="team-col-head">${team}</div>
     <div class="team-sub-grid">
       <div class="team-sub-pane"><div class="sub-head">Schedule</div>${scheduleHtml}</div>
-      <div class="team-sub-pane"><div class="sub-head">Injuries</div>${injuriesHtml}</div>
+      <div class="team-sub-pane"><div class="sub-head">Injuries${ageHtml}</div>${injuriesHtml}</div>
     </div>`;
 }
 
@@ -992,8 +1021,8 @@ function renderGameCard(g) {
         ${renderStaffTable(g)}
         ${renderCompareTable(g)}
         <div class="game-body">
-          <div class="team-col">${renderTeamCol(g.away_team, g.away_team_summary, g.away_injuries)}</div>
-          <div class="team-col">${renderTeamCol(g.home_team, g.home_team_summary, g.home_injuries)}</div>
+          <div class="team-col">${renderTeamCol(g.away_team, g.away_team_summary, g.away_injuries, g.injuries_updated)}</div>
+          <div class="team-col">${renderTeamCol(g.home_team, g.home_team_summary, g.home_injuries, g.injuries_updated)}</div>
         </div>
         <div class="cross-row">
           <div class="cross-row-inner">
@@ -1001,7 +1030,7 @@ function renderGameCard(g) {
             <div class="cross-col"><div class="cross-col-head">${g.home_team} Schedule</div>${hw.scheduleHtml}</div>
           </div>
           <details class="cross-injury">
-            <summary>Injuries</summary>
+            <summary>Injuries${(() => { const a = fmtInjuryAge(g.injuries_updated); return a ? `<span class="inj-updated${a.stale?' stale':''}">${a.label}</span>` : ''; })()}</summary>
             <div class="cross-row-inner">
               <div class="cross-col"><div class="cross-col-head">${g.away_team}</div>${aw.injuriesHtml}</div>
               <div class="cross-col"><div class="cross-col-head">${g.home_team}</div>${hw.injuriesHtml}</div>
