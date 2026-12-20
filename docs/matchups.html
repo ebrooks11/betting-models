@@ -91,12 +91,24 @@ button { cursor: pointer; }
 /* ── Game cards ─────────────────────────────────────────────── */
 .games-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .game-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
+/* Collapsible game card — <details> wraps the whole card, <summary> is the header */
+.game-card > details { display: block; }
 .game-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 16px; background: var(--surface-2); border-bottom: 1px solid var(--border);
+  cursor: pointer; list-style: none; user-select: none;
 }
+.game-head::-webkit-details-marker { display: none; }
+.game-head::marker { display: none; }
+.game-head-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.game-head-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .game-matchup { font-family: var(--font-cond); font-size: 1.1rem; font-weight: 700; letter-spacing: .03em; }
 .game-time { font-size: .7rem; color: var(--text-muted); font-family: var(--font-mono); }
+.game-chevron { font-size: .65rem; color: var(--text-dim); transition: transform .15s; }
+details[open] > summary .game-chevron { transform: rotate(90deg); }
+/* Played games get a muted header tint when collapsed */
+.game-card.played > details:not([open]) .game-head { background: var(--surface-3); }
+.game-card.played > details:not([open]) .game-matchup { color: var(--text-muted); }
 
 .lines-row {
   display: flex; align-items: center; justify-content: center; gap: 14px;
@@ -959,34 +971,44 @@ function renderFinalRow(g) {
 function renderGameCard(g) {
   const aw = buildTeamContent(g.away_team, g.away_team_summary, g.away_injuries);
   const hw = buildTeamContent(g.home_team, g.home_team_summary, g.home_injuries);
+  const played = !!(g.final && g.final.home_score != null);
+  const openAttr = played ? '' : ' open';
   return `
-    <div class="game-card">
-      <div class="game-head">
-        <div class="game-matchup">${g.away_team} @ ${g.home_team}</div>
-        <div class="game-time">${g.game_date} · ${g.kickoff_et} ET</div>
-      </div>
-      ${renderFinalRow(g)}
-      ${renderLinesRow(g)}
-      ${renderLineMovement(g)}
-      ${renderStaffTable(g)}
-      ${renderCompareTable(g)}
-      <div class="game-body">
-        <div class="team-col">${renderTeamCol(g.away_team, g.away_team_summary, g.away_injuries)}</div>
-        <div class="team-col">${renderTeamCol(g.home_team, g.home_team_summary, g.home_injuries)}</div>
-      </div>
-      <div class="cross-row">
-        <div class="cross-row-inner">
-          <div class="cross-col"><div class="cross-col-head">${g.away_team} Schedule</div>${aw.scheduleHtml}</div>
-          <div class="cross-col"><div class="cross-col-head">${g.home_team} Schedule</div>${hw.scheduleHtml}</div>
-        </div>
-        <details class="cross-injury">
-          <summary>Injuries</summary>
-          <div class="cross-row-inner">
-            <div class="cross-col"><div class="cross-col-head">${g.away_team}</div>${aw.injuriesHtml}</div>
-            <div class="cross-col"><div class="cross-col-head">${g.home_team}</div>${hw.injuriesHtml}</div>
+    <div class="game-card${played ? ' played' : ''}">
+      <details${openAttr}>
+        <summary class="game-head">
+          <div class="game-head-left">
+            <div class="game-matchup">${g.away_team} @ ${g.home_team}</div>
+            <div class="game-time">${g.game_date} · ${g.kickoff_et} ET</div>
           </div>
-        </details>
-      </div>
+          <div class="game-head-right">
+            ${played ? `<span style="font-family:var(--font-mono);font-size:.7rem;color:var(--text-muted)">${g.final.away_score}–${g.final.home_score}</span>` : ''}
+            <span class="game-chevron">▶</span>
+          </div>
+        </summary>
+        ${renderFinalRow(g)}
+        ${renderLinesRow(g)}
+        ${renderLineMovement(g)}
+        ${renderStaffTable(g)}
+        ${renderCompareTable(g)}
+        <div class="game-body">
+          <div class="team-col">${renderTeamCol(g.away_team, g.away_team_summary, g.away_injuries)}</div>
+          <div class="team-col">${renderTeamCol(g.home_team, g.home_team_summary, g.home_injuries)}</div>
+        </div>
+        <div class="cross-row">
+          <div class="cross-row-inner">
+            <div class="cross-col"><div class="cross-col-head">${g.away_team} Schedule</div>${aw.scheduleHtml}</div>
+            <div class="cross-col"><div class="cross-col-head">${g.home_team} Schedule</div>${hw.scheduleHtml}</div>
+          </div>
+          <details class="cross-injury">
+            <summary>Injuries</summary>
+            <div class="cross-row-inner">
+              <div class="cross-col"><div class="cross-col-head">${g.away_team}</div>${aw.injuriesHtml}</div>
+              <div class="cross-col"><div class="cross-col-head">${g.home_team}</div>${hw.injuriesHtml}</div>
+            </div>
+          </details>
+        </div>
+      </details>
     </div>`;
 }
 
